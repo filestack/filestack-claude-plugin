@@ -1,6 +1,11 @@
 import nock from 'nock';
-import { filestackRetrieve, filestackDelete, filestackStoreUrl } from '../../src/tools/files';
+import { init } from 'filestack-js';
+import { filestackRetrieve, filestackDelete, filestackStoreUrl, filestackUpload } from '../../src/tools/files';
 import { PLACEHOLDER_API_KEY } from '../../src/auth';
+
+jest.mock('filestack-js', () => ({ init: jest.fn() }));
+
+const mockInit = init as jest.MockedFunction<typeof init>;
 
 const TEST_KEY = 'testApiKey123';
 const TEST_HANDLE = 'abc123XYZ';
@@ -125,6 +130,42 @@ describe('file tools', () => {
       const result = await filestackStoreUrl('https://example.com/image.jpg');
       expect(result.error).toBeNull();
       expect((result.result as { handle: string })?.handle).toBe('placeholderHandle');
+    });
+  });
+
+  describe('filestackUpload (local path)', () => {
+    it('uploads a local path through the SDK client', async () => {
+      const upload = jest.fn().mockResolvedValue({
+        handle: 'h1',
+        url: 'https://cdn.filestackcontent.com/h1',
+        filename: 'a.txt',
+        size: 5,
+        type: 'text/plain',
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      mockInit.mockReturnValue({ upload } as any);
+
+      const result = await filestackUpload('/tmp/a.txt', { path: '/x/' });
+
+      expect(mockInit).toHaveBeenCalledWith(TEST_KEY);
+      expect(upload).toHaveBeenCalledWith('/tmp/a.txt', {}, { path: '/x/' });
+      expect(result.result).toEqual({
+        handle: 'h1',
+        url: 'https://cdn.filestackcontent.com/h1',
+        filename: 'a.txt',
+        size: 5,
+        type: 'text/plain',
+      });
+    });
+
+    it('returns a tool error when the SDK upload rejects', async () => {
+      const upload = jest.fn().mockRejectedValue({ status: 403, message: 'Application blocked' });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      mockInit.mockReturnValue({ upload } as any);
+
+      const result = await filestackUpload('/tmp/a.txt');
+
+      expect(result).toEqual({ result: null, error: { code: 403, message: 'Application blocked' } });
     });
   });
 });
