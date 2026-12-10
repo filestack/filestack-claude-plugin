@@ -67,10 +67,11 @@ export async function filestackAnalyze(
     taskSeg = `text_sentiment=text:"${escaped}"${langSeg}`;
     pathSuffix = ''; // no handle for text_sentiment
   } else if (task === 'doc_detection') {
-    const segs: string[] = [];
-    if (options?.coords !== undefined) segs.push(`coords:${options.coords}`);
+    // coords:true returns JSON { coords: { x, y, width, height } }; with coords:false
+    // Filestack returns the cropped document image instead of JSON.
+    const segs: string[] = [`coords:${options?.coords ?? true}`];
     if (options?.preprocess !== undefined) segs.push(`preprocess:${options.preprocess}`);
-    taskSeg = segs.length ? `doc_detection=${segs.join(',')}` : 'doc_detection';
+    taskSeg = `doc_detection=${segs.join(',')}`;
     pathSuffix = `/${encodeURIComponent(handleOrText)}`;
   } else {
     taskSeg = task;
@@ -85,6 +86,13 @@ export async function filestackAnalyze(
     if (!res.ok) {
       const text = await res.text();
       return toolError(res.status, text || res.statusText);
+    }
+    const contentType = res.headers.get('content-type') ?? '';
+    if (!contentType.includes('json')) {
+      const hint = task === 'doc_detection'
+        ? ' doc_detection only returns JSON with coords:true; with coords:false it returns the cropped document image (use filestack_transform_url for that).'
+        : '';
+      return toolError(415, `The ${task} task returned ${contentType || 'a file'} instead of JSON.${hint}`);
     }
     const data = await res.json() as Record<string, unknown>;
     return success(data);

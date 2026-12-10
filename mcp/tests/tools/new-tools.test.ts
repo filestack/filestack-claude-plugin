@@ -42,6 +42,26 @@ describe('intelligence: filestackAnalyze', () => {
     expect(r.error?.code).toBe('secret_required');
   });
 
+  it('doc_detection requests coords:true by default', async () => {
+    nock('https://cdn.filestackcontent.com')
+      .get(/\/security=policy:[^,]+,signature:[0-9a-f]{64}\/doc_detection=coords:true\/abc123XYZ$/)
+      .reply(200, { coords: { x: 0, y: 10, width: 100, height: 50 } }, { 'Content-Type': 'application/json' });
+    const r = await filestackAnalyze('doc_detection', 'abc123XYZ');
+    expect(r.error).toBeNull();
+    expect((r.result as { coords: unknown }).coords).toEqual({ x: 0, y: 10, width: 100, height: 50 });
+  });
+
+  it('non-JSON response returns a clear error', async () => {
+    nock('https://cdn.filestackcontent.com')
+      .get(/doc_detection=coords:false\/abc123XYZ$/)
+      .reply(200, Buffer.from([0xff, 0xd8, 0xff]), { 'Content-Type': 'image/jpeg' });
+    const r = await filestackAnalyze('doc_detection', 'abc123XYZ', { coords: false });
+    expect(r.result).toBeNull();
+    expect(r.error?.code).toBe(415);
+    expect(r.error?.message).toContain('coords:true');
+    expect(r.error?.message).not.toMatch(/network error/i);
+  });
+
   it('runs doc_detection with coords:true,preprocess:true params', async () => {
     nock('https://cdn.filestackcontent.com')
       .get(/\/security=policy:[^,]+,signature:[0-9a-f]{64}\/doc_detection=coords:true,preprocess:true\/abc123XYZ$/)

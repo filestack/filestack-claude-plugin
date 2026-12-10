@@ -200,7 +200,7 @@ const TOOLS: Tool[] = [
         },
         options: {
           type: 'object',
-          description: 'Task-specific options: doc_detection (coords, preprocess); text_sentiment (text, language). Optional explicit security: policy, signature.',
+          description: 'Task-specific options: doc_detection (coords — default true, returns { coords: { x, y, width, height } }; preprocess); text_sentiment (text, language). Optional explicit security: policy, signature.',
         },
       },
       required: ['task', 'handleOrText'],
