@@ -16,7 +16,11 @@ description: >
 When the user asks you to create a new app or page that uses Filestack:
 
 1. **Scaffold in the current directory** — do NOT create a new subdirectory. Use `npm create vite@latest . -- --template react` (note the `.`) or write files directly into the working directory. If the directory is not empty, ask first.
-2. **Use the demo API key as a fallback, not a hardcoded value** — generate code that reads the key from an env var with the demo key as fallback, e.g. `const API_KEY = import.meta.env.VITE_FILESTACK_API_KEY ?? 'APQLlwqrRScGxhw78gs9Wz'` (or the framework equivalent — see snippets below). This way the app runs immediately AND the user can switch to their own key by setting an env var, without editing source. Never use `'YOUR_API_KEY'` as a placeholder — it forces the user to do a manual find-and-replace before they can test. Add a comment: `// Demo key — set <ENV_VAR_NAME> to use your own Filestack account`. **Do not commit the demo key as a hardcoded literal** — it is a shared key, abuse via committed code is attributed to Filestack's demo account.
+2. **Use the user's own API key (there is no demo key).** Run `filestack_check_setup` first.
+   - **No key configured:** walk the user through it. Sign up free at https://dev.filestack.com/signup/free/ and copy the API key from the Developer Portal. Then run `/plugin configure filestack-claude-plugin@filestack-plugin`, paste the key, and restart Claude Code.
+   - **The app itself:** write the key to the project's `.env`: `VITE_FILESTACK_API_KEY` (Vite), `NEXT_PUBLIC_FILESTACK_API_KEY` (Next.js), or `FILESTACK_API_KEY` (server code). Make sure `.env` is in `.gitignore`.
+   - **Key versus secret:** the API key is public by design and ships in browser code. The **app secret** is not public: it only ever goes in server-side env, never under a `VITE_`/`NEXT_PUBLIC_` name. See `filestack-security`.
+   - **No fallback key:** generated code reads the env var and fails with a clear message when it is missing.
 3. **Install dependencies and start the dev server** — after generating the code, run `npm install` and `npm run dev` so the user can see the result immediately. Do not tell the user to run these commands manually.
 4. **Default to filestack-js 4.x, which loads Picker 4** — install `filestack-js@^4` (or load the `4.x.x` CDN build) in new code, and use `filestack-react@7` for React 18.3+.
 
@@ -36,9 +40,9 @@ npm install filestack-js@^4
 ```js
 import * as filestack from 'filestack-js';
 
-// Demo key — set VITE_FILESTACK_API_KEY to use your own Filestack account.
-// Do NOT replace this with a hardcoded literal; the demo key is shared.
-const API_KEY = import.meta.env.VITE_FILESTACK_API_KEY ?? 'APQLlwqrRScGxhw78gs9Wz';
+// Your Filestack API key, from .env (VITE_FILESTACK_API_KEY=...).
+const API_KEY = import.meta.env.VITE_FILESTACK_API_KEY;
+if (!API_KEY) throw new Error('Set VITE_FILESTACK_API_KEY in .env to your Filestack API key');
 const client = filestack.init(API_KEY);
 ```
 
@@ -47,9 +51,9 @@ const client = filestack.init(API_KEY);
 ```html
 <script src="https://static.filestackapi.com/filestack-js/4.x.x/filestack.min.js"></script>
 <script>
-  // No bundler = no env vars. Replace this with your own key from https://dev.filestack.com/
-  // The demo key below is for quick prototyping only — do not ship to production.
-  const API_KEY = 'APQLlwqrRScGxhw78gs9Wz';
+  // No bundler = no env vars. Claude writes the user's own API key here: API keys are
+  // public by design (never put the app secret in a page).
+  const API_KEY = 'YOUR_FILESTACK_API_KEY';
   const client = filestack.init(API_KEY);
 </script>
 ```
@@ -62,9 +66,7 @@ const client = filestack.init(API_KEY);
 import os
 from filestack import Client
 
-# Demo key — set FILESTACK_API_KEY to use your own Filestack account.
-# Do NOT replace this with a hardcoded literal; the demo key is shared.
-API_KEY = os.environ.get('FILESTACK_API_KEY', 'APQLlwqrRScGxhw78gs9Wz')
+API_KEY = os.environ['FILESTACK_API_KEY']  # set in the server's .env / environment
 client = Client(API_KEY)
 ```
 
@@ -74,6 +76,20 @@ client = Client(API_KEY)
 // Direct upload (returns a promise). Browser: a File or Blob. Node.js: a file path or Buffer.
 const result = await client.upload('/path/to/file.jpg');
 // result: { handle, url, filename, size, mimetype }
+```
+
+When an upload fails, `client.upload()` rejects with the file object (`status: "Failed"`), not an
+`Error`: there is no message on it. The reason (HTTP code and API error) is emitted on the client:
+
+```js
+client.on('upload.error', (err) => {
+  console.error('Upload failed:', err.details?.code, err.details?.data?.error ?? err.message);
+});
+try {
+  await client.upload(file);
+} catch (fileObject) {
+  // fileObject.status === 'Failed'; the reason was logged by the 'upload.error' handler above
+}
 ```
 
 ## Picker Widget
@@ -141,6 +157,10 @@ filestack-js 4.x rejects these two 3.x options with `Invalid picker params`. Rem
 
 Every other `PickerOptions` field has the same name in 3.x and 4.x, but one behaviour changed: see "`onUploadDone` with background uploads" under [Picker 4.x options](#picker-4x-options).
 
+## Apps with security turned on
+
+When the app's security is on (or the app runs AI analysis, workflows or deletes, which always need it), the browser needs a policy signed on your server: `filestack.init(API_KEY, { security: { policy, signature } })`, refreshed with `client.setSecurity(...)`, or `clientOptions={{ security }}` on filestack-react components. The server endpoint and examples are in the `filestack-security` skill.
+
 ## Upload Response Shape
 
 ```typescript
@@ -156,12 +176,13 @@ interface FileResult {
 
 ## Common Mistakes
 
-1. **Wrong API key scope** — if you see 403 errors, verify your API key in the Filestack dashboard
-   has the necessary permissions for the operations you're calling.
+1. **403 / 404 / 429 errors** — run `filestack_check_setup` first. 429 or "Application blocked"
+   means the app reached its free-plan limit or has an unpaid invoice; 403 "You don't have permission
+   to perform this task" means the plan lacks that feature. See `filestack-error-diagnosis`.
 
-2. **Missing CORS whitelist** — go to Filestack dashboard → your app → Security → add your
-   domain to the allowed origins list. Without this, picker won't open from localhost or
-   production domains.
+2. **Domain whitelist** — the whitelist is optional and off by default: the picker works from any
+   origin without it. If you turn it on (Developer Portal → Security), list every origin you use,
+   including `http://localhost:<port>`; unlisted origins get 403 "forbidden".
 
 3. **Transform chain ordering** — transforms are applied left-to-right in the CDN URL.
    Put `resize` before `output` (format conversion), not after.
@@ -187,8 +208,9 @@ filestack-react 7 needs React 18.3+ or 19. It lists filestack-js 4 as a peer dep
 import { useState } from 'react';
 import { PickerOverlay } from 'filestack-react';
 
-// Demo key — set VITE_FILESTACK_API_KEY (Vite) or REACT_APP_FILESTACK_API_KEY (CRA) for your own account.
-const API_KEY = import.meta.env.VITE_FILESTACK_API_KEY ?? 'APQLlwqrRScGxhw78gs9Wz';
+// Your Filestack API key, from .env (VITE_FILESTACK_API_KEY=...).
+const API_KEY = import.meta.env.VITE_FILESTACK_API_KEY;
+if (!API_KEY) throw new Error('Set VITE_FILESTACK_API_KEY in .env to your Filestack API key');
 
 export function FileUploader({ onUpload }) {
   const [open, setOpen] = useState(false);
@@ -219,8 +241,9 @@ export function FileUploader({ onUpload }) {
 ```jsx
 import * as filestack from 'filestack-js';
 
-// Demo key — set VITE_FILESTACK_API_KEY (Vite) or REACT_APP_FILESTACK_API_KEY (CRA) for your own account.
-const API_KEY = import.meta.env.VITE_FILESTACK_API_KEY ?? 'APQLlwqrRScGxhw78gs9Wz';
+// Your Filestack API key, from .env (VITE_FILESTACK_API_KEY=...).
+const API_KEY = import.meta.env.VITE_FILESTACK_API_KEY;
+if (!API_KEY) throw new Error('Set VITE_FILESTACK_API_KEY in .env to your Filestack API key');
 const client = filestack.init(API_KEY);
 
 export function FileUploader({ onUpload }) {
@@ -242,8 +265,9 @@ export function FileUploader({ onUpload }) {
 
 import { PickerInline } from 'filestack-react';
 
-// Demo key — set NEXT_PUBLIC_FILESTACK_API_KEY to use your own Filestack account.
-const API_KEY = process.env.NEXT_PUBLIC_FILESTACK_API_KEY ?? 'APQLlwqrRScGxhw78gs9Wz';
+// Your Filestack API key, from .env.local (NEXT_PUBLIC_FILESTACK_API_KEY=...).
+const API_KEY = process.env.NEXT_PUBLIC_FILESTACK_API_KEY;
+if (!API_KEY) throw new Error('Set NEXT_PUBLIC_FILESTACK_API_KEY in .env.local to your Filestack API key');
 
 export default function UploadPage() {
   return <PickerInline apikey={API_KEY} onUploadDone={(res) => console.log(res.filesUploaded)} />;
@@ -262,7 +286,8 @@ In Node.js, filestack-js needs `tslib` installed next to it (the SDK uses it at 
 // app/api/store-url/route.ts
 import { init } from 'filestack-js';
 
-const API_KEY = process.env.FILESTACK_API_KEY || 'APQLlwqrRScGxhw78gs9Wz'; // Demo fallback
+const API_KEY = process.env.FILESTACK_API_KEY; // server-side env (.env.local)
+if (!API_KEY) throw new Error('Set FILESTACK_API_KEY in .env.local to your Filestack API key');
 
 export async function POST(req: Request) {
   const { url } = await req.json();
