@@ -99,7 +99,7 @@ Checks that an API key is configured and valid, whether the app is blocked (free
 "Check my Filestack setup"
 ```
 
-**Returns:** `{ apiKeySet, appSecretSet, keyValid, blocked, message }`
+**Returns:** `{ apiKeySet, apiKey, appSecretSet, keyValid, blocked, message }`. `apiKey` is public by design: Claude writes it into your app's `.env`. The app secret is never returned.
 
 ### Security for every tool
 

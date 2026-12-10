@@ -1,7 +1,7 @@
 import fetch from 'node-fetch';
 import { getCredentials, hasApiKey } from '../auth';
 import { ToolResult, success, toolError, AUTH_ERROR, secretRequiredError } from '../types';
-import { resolveSecurity, securitySegment } from '../security-context';
+import { resolveSecurity, securitySegment, withSecretHint, SecurityInput } from '../security-context';
 
 const CDN_BASE = 'https://cdn.filestackcontent.com';
 
@@ -41,7 +41,8 @@ export interface AnalyzeOptions {
 export async function filestackAnalyze(
   task: string,
   handleOrText: string,
-  options?: AnalyzeOptions
+  options?: AnalyzeOptions,
+  sec?: SecurityInput
 ): Promise<ToolResult<Record<string, unknown>>> {
   if (!hasApiKey()) return AUTH_ERROR;
 
@@ -53,7 +54,9 @@ export async function filestackAnalyze(
   }
 
   const isText = task === 'text_sentiment';
-  const security = resolveSecurity(options, ['read', 'convert'], isText ? undefined : handleOrText);
+  const explicit = sec?.policy && sec?.signature ? sec : options;
+  const autoSigned = !(explicit?.policy && explicit?.signature);
+  const security = resolveSecurity(explicit, ['read', 'convert'], isText ? undefined : handleOrText);
   if (!security) return secretRequiredError(`The ${task} task`);
   const securitySeg = securitySegment(security);
 
@@ -85,7 +88,7 @@ export async function filestackAnalyze(
     const res = await fetch(url);
     if (!res.ok) {
       const text = await res.text();
-      return toolError(res.status, text || res.statusText);
+      return toolError(res.status, withSecretHint(text || res.statusText, autoSigned));
     }
     const contentType = res.headers.get('content-type') ?? '';
     if (!contentType.includes('json')) {

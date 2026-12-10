@@ -200,8 +200,9 @@ const TOOLS: Tool[] = [
         },
         options: {
           type: 'object',
-          description: 'Task-specific options: doc_detection (coords — default true, returns { coords: { x, y, width, height } }; preprocess); text_sentiment (text, language). Optional explicit security: policy, signature.',
+          description: 'Task-specific options: doc_detection (coords — default true, returns { coords: { x, y, width, height } }; preprocess); text_sentiment (text, language).',
         },
+        ...API_SECURITY_PROPS,
       },
       required: ['task', 'handleOrText'],
     },
@@ -263,7 +264,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'filestack_zip_files',
-    description: 'Build a CDN URL that bundles a list of file handles into a single ZIP archive. Pure URL construction — no API call until the URL is fetched.',
+    description: 'Build a CDN URL that bundles a list of file handles into a single ZIP archive. Pure URL construction — no API call until the URL is fetched. Note: with signed: true the policy cannot be limited to these files, so the link grants read access to the whole app for 1 hour.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -303,8 +304,9 @@ const TOOLS: Tool[] = [
         workflowId: { type: 'string', description: 'Workflow UUID from dev.filestack.com -> Workflows' },
         options: {
           type: 'object',
-          description: 'Optional explicit security: { policy, signature } with calls convert and runWorkflow. Omit to sign automatically with the app secret.',
+          description: 'Optional explicit security: { policy, signature } with calls convert and runWorkflow (top-level policy/signature also work). Omit to sign automatically with the app secret.',
         },
+        ...API_SECURITY_PROPS,
       },
       required: ['handleOrUrl', 'workflowId'],
     },
@@ -392,6 +394,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           a.task as string,
           a.handleOrText as string,
           a.options as Parameters<typeof filestackAnalyze>[2],
+          sec,
         );
         break;
       case 'filestack_convert_document':
@@ -428,6 +431,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           a.handleOrUrl as string,
           a.workflowId as string,
           a.options as Parameters<typeof filestackRunWorkflow>[2],
+          sec,
         );
         break;
       case 'filestack_verify_webhook_signature':

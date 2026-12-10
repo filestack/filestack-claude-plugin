@@ -47,7 +47,11 @@ export function filestackConvertDocument(
   if (options?.secure !== undefined) params.push(`secure:${options.secure}`);
 
   const isExternalUrl = /^https?:\/\//.test(handleOrUrl);
-  const { security, error } = urlSecurity(sec, ['read', 'convert'], isExternalUrl ? undefined : handleOrUrl);
+  const { security, error } = urlSecurity(
+    sec, ['read', 'convert'],
+    isExternalUrl ? undefined : handleOrUrl,
+    isExternalUrl ? handleOrUrl : undefined
+  );
   if (error) return error;
   const outputSeg = (security ? `${securitySegment(security)}/` : '') + `output=${params.join(',')}`;
 

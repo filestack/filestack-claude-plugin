@@ -11,8 +11,9 @@ export interface Credentials {
 // FILESTACK_APP_SECRET in the environment (Cursor, ~/.claude/settings.json "env").
 // An empty value or an unexpanded "${user_config.…}" placeholder counts as unset.
 function configured(value: string | undefined): string | null {
-  if (!value || value.startsWith('${')) return null;
-  return value;
+  const trimmed = value?.trim();
+  if (!trimmed || trimmed.startsWith('${')) return null;
+  return trimmed;
 }
 
 export function getCredentials(): Credentials {

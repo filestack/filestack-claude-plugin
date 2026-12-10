@@ -6,6 +6,8 @@ const PREFETCH_URL = 'https://upload.filestackapi.com/prefetch';
 
 export interface SetupStatus {
   apiKeySet: boolean;
+  /** The configured API key (public by design) so it can be written into the app's .env. */
+  apiKey: string | null;
   appSecretSet: boolean;
   keyValid: boolean | null;
   blocked: boolean;
@@ -22,12 +24,13 @@ export async function filestackCheckSetup(): Promise<ToolResult<SetupStatus>> {
   const { apiKey, appSecret } = getCredentials();
   const appSecretSet = appSecret !== null;
   const secretNote = appSecretSet
-    ? ' App secret is configured (needed for AI analysis, workflows, deleting files and security-enabled apps).'
+    ? ' An app secret is configured (not verified: a wrong secret shows up as "signature not valid" errors). It is used for AI analysis, workflows, deleting files and security-enabled apps.'
     : ' No app secret is configured yet; it is needed for AI analysis, workflows, deleting files and security-enabled apps (Developer Portal → Security → App Secret).';
 
   if (!apiKey) {
     return success({
       apiKeySet: false,
+      apiKey: null,
       appSecretSet,
       keyValid: null,
       blocked: false,
@@ -45,35 +48,35 @@ export async function filestackCheckSetup(): Promise<ToolResult<SetupStatus>> {
     });
 
     if (res.ok) {
-      return success({ apiKeySet: true, appSecretSet, keyValid: true, blocked: false, message: 'API key works.' + secretNote });
+      return success({ apiKeySet: true, apiKey, appSecretSet, keyValid: true, blocked: false, message: 'API key works.' + secretNote });
     }
     if (res.status === 404) {
       return success({
-        apiKeySet: true, appSecretSet, keyValid: false, blocked: false,
+        apiKeySet: true, apiKey, appSecretSet, keyValid: false, blocked: false,
         message: `API key not found. Copy it again from the Developer Portal (dev.filestack.com → your app) and update it with ${CONFIGURE_COMMAND}.`,
       });
     }
     if (res.status === 429) {
       return success({
-        apiKeySet: true, appSecretSet, keyValid: true, blocked: true,
+        apiKeySet: true, apiKey, appSecretSet, keyValid: true, blocked: true,
         message: 'The app is blocked: it reached its free-plan limit or has an unpaid invoice. Log in at https://dev.filestack.com/ to upgrade or pay; retrying will not help.',
       });
     }
     if (res.status === 403) {
       return success({
-        apiKeySet: true, appSecretSet, keyValid: true, blocked: true,
+        apiKeySet: true, apiKey, appSecretSet, keyValid: true, blocked: true,
         message: 'The app refused the request: it is blocked, or its domain whitelist (Developer Portal → Security) does not allow this request. Check both at https://dev.filestack.com/.',
       });
     }
     const text = await res.text();
     return success({
-      apiKeySet: true, appSecretSet, keyValid: null, blocked: false,
+      apiKeySet: true, apiKey, appSecretSet, keyValid: null, blocked: false,
       message: `Unexpected response ${res.status}: ${text.slice(0, 200)}`,
     });
   } catch (err: unknown) {
     const e = err as { message?: string };
     return success({
-      apiKeySet: true, appSecretSet, keyValid: null, blocked: false,
+      apiKeySet: true, apiKey, appSecretSet, keyValid: null, blocked: false,
       message: `Could not reach Filestack: ${e.message ?? 'network error'}`,
     });
   }

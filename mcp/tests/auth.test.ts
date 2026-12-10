@@ -1,4 +1,5 @@
 import { getCredentials, hasApiKey, hasAppSecret } from '../src/auth';
+import { AUTH_ERROR } from '../src/types';
 
 const CONFIG_VARS = [
   'FILESTACK_API_KEY',
@@ -47,6 +48,18 @@ describe('auth', () => {
 
     process.env.FILESTACK_API_KEY = 'AKenv';
     expect(getCredentials().apiKey).toBe('AKenv');
+  });
+
+  it('trims whitespace around pasted values', () => {
+    process.env.FILESTACK_USER_CONFIG_API_KEY = '  AKpasted \n';
+    process.env.FILESTACK_APP_SECRET = 'secret\n';
+    expect(getCredentials()).toEqual({ apiKey: 'AKpasted', appSecret: 'secret' });
+  });
+
+  it('onboarding error names the env vars and the plugin settings screen', () => {
+    const msg = AUTH_ERROR.error.message;
+    expect(msg).toContain('FILESTACK_API_KEY');
+    expect(msg).toContain('/plugin → Installed');
   });
 
   it('treats empty values as unset', () => {

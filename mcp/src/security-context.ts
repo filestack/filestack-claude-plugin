@@ -17,7 +17,8 @@ export const AUTO_POLICY_TTL_SECONDS = 3600;
 export function resolveSecurity(
   explicit: { policy?: string; signature?: string } | undefined,
   calls: PolicyCall[],
-  handle?: string
+  handle?: string,
+  sourceUrl?: string
 ): Security | null {
   if (explicit?.policy && explicit?.signature) {
     return { policy: explicit.policy, signature: explicit.signature };
@@ -28,6 +29,8 @@ export function resolveSecurity(
     call: calls,
     expiry: Math.floor(Date.now() / 1000) + AUTO_POLICY_TTL_SECONDS,
     ...(handle ? { handle } : {}),
+    // Policies restrict external sources with a regular expression: match this URL exactly.
+    ...(sourceUrl ? { url: `^${sourceUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$` } : {}),
   });
   if (policy.result === null) return null;
   const signature = filestackSignPolicy(policy.result);
@@ -54,14 +57,25 @@ export interface SecurityInput {
 export function urlSecurity(
   input: SecurityInput | undefined,
   calls: PolicyCall[],
-  handle?: string
+  handle?: string,
+  sourceUrl?: string
 ): { security: Security | null; error: ToolError | null } {
   if (input?.policy && input?.signature) {
     return { security: { policy: input.policy, signature: input.signature }, error: null };
   }
   if (!input?.signed) return { security: null, error: null };
-  const security = resolveSecurity(undefined, calls, handle);
+  const security = resolveSecurity(undefined, calls, handle, sourceUrl);
   return security
     ? { security, error: null }
     : { security: null, error: secretRequiredError('Signing this URL') };
+}
+
+/**
+ * Add a hint when Filestack rejects a policy the plugin signed with the configured
+ * app secret: the most likely cause is a secret from a different app.
+ */
+export function withSecretHint(message: string, autoSigned: boolean): string {
+  if (!autoSigned || !/signature|invalid policy/i.test(message)) return message;
+  return `${message} — The app secret configured for the plugin may not match this app ` +
+    '(Developer Portal → Security → App Secret).';
 }

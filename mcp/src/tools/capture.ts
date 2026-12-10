@@ -39,7 +39,7 @@ export function filestackScreenshotUrl(
   if (options?.orientation) params.push(`orientation:${options.orientation}`);
   if (options?.device) params.push(`device:${options.device}`);
 
-  const { security, error } = urlSecurity(sec, ['read', 'convert']);
+  const { security, error } = urlSecurity(sec, ['read', 'convert'], undefined, targetUrl);
   if (error) return error;
   const taskSeg = params.length ? `urlscreenshot=${params.join(',')}` : 'urlscreenshot';
   const securityPart = security ? `${securitySegment(security)}/` : '';

@@ -49,6 +49,10 @@ describe('filestack-sdk-integration skill', () => {
     expect(md).not.toMatch(/\?\?\s*'[A-Za-z0-9]{20,}'/);
   });
 
+  it('writes the key returned by filestack_check_setup into .env', () => {
+    expect(md).toMatch(/filestack_check_setup[^\n]*returns[^\n]*`apiKey`/);
+  });
+
   it('onboards the user with their own key', () => {
     expect(md).toContain('filestack_check_setup');
     expect(md).toContain('.env');
@@ -173,5 +177,15 @@ describe('README', () => {
 
   it('uses the real AI result shapes', () => {
     for (const wrong of ['corners', 'blocks, confidence', 'matches }', 'sentiment, confidence']) expect(md).not.toContain(wrong);
+  });
+});
+
+describe('public-repo hygiene', () => {
+  it('CHANGELOG explains the demo key removal without incident details', () => {
+    expect(read('CHANGELOG.md')).not.toMatch(/got blocked|hit its limits/i);
+  });
+
+  it('intelligence skill does not name backend vendors beyond the public docs', () => {
+    expect(skill('filestack-intelligence')).not.toContain('Azure');
   });
 });

@@ -2,7 +2,7 @@ import fetch from 'node-fetch';
 import { stat } from 'fs/promises';
 import { getCredentials, hasApiKey } from '../auth';
 import { ToolResult, success, toolError, AUTH_ERROR, secretRequiredError } from '../types';
-import { resolveSecurity, SecurityInput } from '../security-context';
+import { resolveSecurity, withSecretHint, SecurityInput } from '../security-context';
 
 // Public docs use www.filestackapi.com; api.filestackapi.com also works (same backend)
 const API_BASE = 'https://www.filestackapi.com/api';
@@ -85,16 +85,27 @@ export async function filestackRetrieve(
   if (err) return toolError('invalid_input', err);
   const { apiKey } = getCredentials();
 
-  try {
-    // Signed when the app secret is configured; ignored by Filestack on apps without security.
-    const security = resolveSecurity(sec, ['read', 'stat'], handle);
-    const auth = security
+  const metadataUrl = (security: { policy: string; signature: string } | null) =>
+    `${API_BASE}/file/${handle}/metadata?key=${apiKey}` + (security
       ? `&policy=${encodeURIComponent(security.policy)}&signature=${encodeURIComponent(security.signature)}`
-      : '';
-    const res = await fetch(`${API_BASE}/file/${handle}/metadata?key=${apiKey}${auth}`);
+      : '');
+
+  try {
+    // An explicit policy is sent as given. Otherwise try unsigned first: on apps without
+    // security a signed request is validated too, so a mismatched secret would break it.
+    const explicit = sec?.policy && sec?.signature ? { policy: sec.policy, signature: sec.signature } : null;
+    let res = await fetch(metadataUrl(explicit));
+    let autoSigned = false;
+    if (!res.ok && !explicit && [400, 401, 403].includes(res.status)) {
+      const text = await res.text();
+      const security = /credential|secur|polic/i.test(text) ? resolveSecurity(undefined, ['read', 'stat'], handle) : null;
+      if (!security) return toolError(res.status, text || res.statusText);
+      res = await fetch(metadataUrl(security));
+      autoSigned = true;
+    }
     if (!res.ok) {
       const text = await res.text();
-      return toolError(res.status, text || res.statusText);
+      return toolError(res.status, withSecretHint(text || res.statusText, autoSigned));
     }
     const data = await res.json() as Record<string, unknown>;
     return success(data);
@@ -117,6 +128,7 @@ export async function filestackDelete(
   // Delete always requires a policy with the remove call, even on apps without security.
   const security = resolveSecurity({ policy, signature }, ['remove'], handle);
   if (!security) return secretRequiredError('Deleting a file');
+  const autoSigned = !(policy && signature);
   const url = `${API_BASE}/file/${handle}?key=${apiKey}` +
     `&policy=${encodeURIComponent(security.policy)}&signature=${encodeURIComponent(security.signature)}`;
 
@@ -124,7 +136,7 @@ export async function filestackDelete(
     const res = await fetch(url, { method: 'DELETE' });
     if (!res.ok) {
       const text = await res.text();
-      return toolError(res.status, text || res.statusText);
+      return toolError(res.status, withSecretHint(text || res.statusText, autoSigned));
     }
     return success({ status: 'ok' });
   } catch (err: unknown) {

@@ -1,7 +1,7 @@
 import fetch from 'node-fetch';
 import { getCredentials, hasApiKey } from '../auth';
 import { ToolResult, success, toolError, AUTH_ERROR, secretRequiredError } from '../types';
-import { resolveSecurity, securitySegment } from '../security-context';
+import { resolveSecurity, securitySegment, withSecretHint, SecurityInput } from '../security-context';
 
 const CDN_BASE = 'https://cdn.filestackcontent.com';
 
@@ -28,7 +28,8 @@ export interface RunWorkflowOptions {
 export async function filestackRunWorkflow(
   handleOrUrl: string,
   workflowId: string,
-  options?: RunWorkflowOptions
+  options?: RunWorkflowOptions,
+  sec?: SecurityInput
 ): Promise<ToolResult<Record<string, unknown>>> {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
@@ -39,7 +40,9 @@ export async function filestackRunWorkflow(
   }
 
   const isExternalUrl = /^https?:\/\//.test(handleOrUrl);
-  const security = resolveSecurity(options, ['convert', 'runWorkflow'], isExternalUrl ? undefined : handleOrUrl);
+  const explicit = sec?.policy && sec?.signature ? sec : options;
+  const autoSigned = !(explicit?.policy && explicit?.signature);
+  const security = resolveSecurity(explicit, ['convert', 'runWorkflow'], isExternalUrl ? undefined : handleOrUrl);
   if (!security) return secretRequiredError('Running a workflow');
   const segments = [securitySegment(security), `run_workflow=id:${workflowId}`];
 
@@ -51,7 +54,7 @@ export async function filestackRunWorkflow(
     const res = await fetch(url);
     if (!res.ok) {
       const text = await res.text();
-      return toolError(res.status, text || res.statusText);
+      return toolError(res.status, withSecretHint(text || res.statusText, autoSigned));
     }
     const data = await res.json() as Record<string, unknown>;
     return success(data);

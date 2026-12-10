@@ -26,6 +26,19 @@ describe('filestack_check_setup', () => {
     expect(res.result).toMatchObject({ apiKeySet: true, appSecretSet: false, keyValid: true, blocked: false });
   });
 
+  it('returns the (public) API key so Claude can write it into the app .env', async () => {
+    nock(PREFETCH).post('/prefetch').reply(200, {});
+    const res = await filestackCheckSetup();
+    expect(res.result?.apiKey).toBe(KEY);
+  });
+
+  it('says a configured secret is not verified', async () => {
+    process.env.FILESTACK_APP_SECRET = 'sekret';
+    nock(PREFETCH).post('/prefetch').reply(200, {});
+    const res = await filestackCheckSetup();
+    expect(res.result?.message).toMatch(/not verified/i);
+  });
+
   it('reports an unknown key', async () => {
     nock(PREFETCH).post('/prefetch').reply(404, { error: 'application not found' });
     const res = await filestackCheckSetup();

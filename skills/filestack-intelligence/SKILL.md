@@ -12,7 +12,7 @@ description: >
 
 # Filestack Intelligence
 
-Filestack exposes AI/ML capabilities as **CDN tasks** that take a file handle (or, for `text_sentiment`, text) and return JSON. They are backed by AWS Rekognition and Comprehend, Google Cloud Vision, Azure AI Vision, PicScout (copyright) and Filestack's own models.
+Filestack exposes AI/ML capabilities as **CDN tasks** that take a file handle (or, for `text_sentiment`, text) and return JSON. They are backed by AWS Rekognition and Comprehend, Google Cloud Vision, PicScout (copyright) and Filestack's own models.
 
 **Two requirements apply to every task, on every app:**
 

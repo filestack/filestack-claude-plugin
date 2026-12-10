@@ -24,8 +24,9 @@ export function toolError(code: number | string, message: string): ToolError {
 import { SIGNUP_URL, CONFIGURE_COMMAND } from './auth';
 
 const HOW_TO_CONFIGURE =
-  `In Claude Code run ${CONFIGURE_COMMAND} and paste the value ` +
-  '(or set it under "env" in ~/.claude/settings.json), then restart Claude Code.';
+  `In Claude Code run ${CONFIGURE_COMMAND} (or open /plugin → Installed → filestack → Configure options) ` +
+  'and paste the value, then restart Claude Code. Alternatively set FILESTACK_API_KEY / FILESTACK_APP_SECRET ' +
+  'under "env" in ~/.claude/settings.json.';
 
 export const AUTH_ERROR = toolError(
   'auth_required',

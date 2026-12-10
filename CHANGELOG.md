@@ -6,7 +6,7 @@ Two themes. First, **Picker 4 by default**: code the plugin generates now uses f
 
 ### Breaking
 
-- **No built-in demo key.** The plugin now asks for your Filestack API key when you install it, and optionally your app secret, which is stored securely. Change them with `/plugin configure filestack-claude-plugin@filestack-plugin`. The old shared key belonged to a free-plan app that hit its limits and got blocked, so first uploads failed. Cursor and older Claude Code versions can keep using the `FILESTACK_API_KEY` / `FILESTACK_APP_SECRET` environment variables.
+- **No built-in demo key.** The plugin now asks for your Filestack API key when you install it, and optionally your app secret, which is stored securely. Change them with `/plugin configure filestack-claude-plugin@filestack-plugin` (or `/plugin` → Installed → Configure options). A shared demo key has usage limits and is not suitable for real integrations, so every call now runs against your own Filestack app. Cursor and older Claude Code versions can keep using the `FILESTACK_API_KEY` / `FILESTACK_APP_SECRET` environment variables.
 - **`filestack_video_status` now needs `handleOrUrl`:** the same source the conversion was submitted for.
 
 ### Added

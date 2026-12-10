@@ -68459,8 +68459,9 @@ var import_promises = require("fs/promises");
 var SIGNUP_URL = "https://dev.filestack.com/signup/free/";
 var CONFIGURE_COMMAND = "/plugin configure filestack-claude-plugin@filestack-plugin";
 function configured(value) {
-  if (!value || value.startsWith("${")) return null;
-  return value;
+  const trimmed = value?.trim();
+  if (!trimmed || trimmed.startsWith("${")) return null;
+  return trimmed;
 }
 function getCredentials() {
   return {
@@ -68482,7 +68483,7 @@ function success2(data) {
 function toolError(code, message) {
   return { result: null, error: { code, message } };
 }
-var HOW_TO_CONFIGURE = `In Claude Code run ${CONFIGURE_COMMAND} and paste the value (or set it under "env" in ~/.claude/settings.json), then restart Claude Code.`;
+var HOW_TO_CONFIGURE = `In Claude Code run ${CONFIGURE_COMMAND} (or open /plugin \u2192 Installed \u2192 filestack \u2192 Configure options) and paste the value, then restart Claude Code. Alternatively set FILESTACK_API_KEY / FILESTACK_APP_SECRET under "env" in ~/.claude/settings.json.`;
 var AUTH_ERROR = toolError(
   "auth_required",
   `No Filestack API key is configured. 1) Get a free key at ${SIGNUP_URL} (Developer Portal \u2192 your app \u2192 API Key). 2) ${HOW_TO_CONFIGURE}`
@@ -68552,7 +68553,7 @@ function filestackGenerateSignedUrl(handle, options) {
 
 // src/security-context.ts
 var AUTO_POLICY_TTL_SECONDS = 3600;
-function resolveSecurity(explicit, calls, handle) {
+function resolveSecurity(explicit, calls, handle, sourceUrl) {
   if (explicit?.policy && explicit?.signature) {
     return { policy: explicit.policy, signature: explicit.signature };
   }
@@ -68560,7 +68561,9 @@ function resolveSecurity(explicit, calls, handle) {
   const policy = filestackGeneratePolicy({
     call: calls,
     expiry: Math.floor(Date.now() / 1e3) + AUTO_POLICY_TTL_SECONDS,
-    ...handle ? { handle } : {}
+    ...handle ? { handle } : {},
+    // Policies restrict external sources with a regular expression: match this URL exactly.
+    ...sourceUrl ? { url: `^${sourceUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$` } : {}
   });
   if (policy.result === null) return null;
   const signature = filestackSignPolicy(policy.result);
@@ -68570,13 +68573,17 @@ function resolveSecurity(explicit, calls, handle) {
 function securitySegment(sec) {
   return `security=policy:${sec.policy},signature:${sec.signature}`;
 }
-function urlSecurity(input, calls, handle) {
+function urlSecurity(input, calls, handle, sourceUrl) {
   if (input?.policy && input?.signature) {
     return { security: { policy: input.policy, signature: input.signature }, error: null };
   }
   if (!input?.signed) return { security: null, error: null };
-  const security = resolveSecurity(void 0, calls, handle);
+  const security = resolveSecurity(void 0, calls, handle, sourceUrl);
   return security ? { security, error: null } : { security: null, error: secretRequiredError("Signing this URL") };
+}
+function withSecretHint(message, autoSigned) {
+  if (!autoSigned || !/signature|invalid policy/i.test(message)) return message;
+  return `${message} \u2014 The app secret configured for the plugin may not match this app (Developer Portal \u2192 Security \u2192 App Secret).`;
 }
 
 // src/tools/files.ts
@@ -68626,13 +68633,21 @@ async function filestackRetrieve(handle, sec) {
   const err = validateHandle(handle);
   if (err) return toolError("invalid_input", err);
   const { apiKey } = getCredentials();
+  const metadataUrl = (security) => `${API_BASE}/file/${handle}/metadata?key=${apiKey}` + (security ? `&policy=${encodeURIComponent(security.policy)}&signature=${encodeURIComponent(security.signature)}` : "");
   try {
-    const security = resolveSecurity(sec, ["read", "stat"], handle);
-    const auth = security ? `&policy=${encodeURIComponent(security.policy)}&signature=${encodeURIComponent(security.signature)}` : "";
-    const res = await (0, import_node_fetch.default)(`${API_BASE}/file/${handle}/metadata?key=${apiKey}${auth}`);
+    const explicit = sec?.policy && sec?.signature ? { policy: sec.policy, signature: sec.signature } : null;
+    let res = await (0, import_node_fetch.default)(metadataUrl(explicit));
+    let autoSigned = false;
+    if (!res.ok && !explicit && [400, 401, 403].includes(res.status)) {
+      const text = await res.text();
+      const security = /credential|secur|polic/i.test(text) ? resolveSecurity(void 0, ["read", "stat"], handle) : null;
+      if (!security) return toolError(res.status, text || res.statusText);
+      res = await (0, import_node_fetch.default)(metadataUrl(security));
+      autoSigned = true;
+    }
     if (!res.ok) {
       const text = await res.text();
-      return toolError(res.status, text || res.statusText);
+      return toolError(res.status, withSecretHint(text || res.statusText, autoSigned));
     }
     const data = await res.json();
     return success2(data);
@@ -68648,12 +68663,13 @@ async function filestackDelete(handle, policy, signature) {
   const { apiKey } = getCredentials();
   const security = resolveSecurity({ policy, signature }, ["remove"], handle);
   if (!security) return secretRequiredError("Deleting a file");
+  const autoSigned = !(policy && signature);
   const url2 = `${API_BASE}/file/${handle}?key=${apiKey}&policy=${encodeURIComponent(security.policy)}&signature=${encodeURIComponent(security.signature)}`;
   try {
     const res = await (0, import_node_fetch.default)(url2, { method: "DELETE" });
     if (!res.ok) {
       const text = await res.text();
-      return toolError(res.status, text || res.statusText);
+      return toolError(res.status, withSecretHint(text || res.statusText, autoSigned));
     }
     return success2({ status: "ok" });
   } catch (err2) {
@@ -69336,7 +69352,7 @@ var CDN_BASE3 = "https://cdn.filestackcontent.com";
 var FILE_TASKS = ["tags", "sfw", "caption", "ocr", "copyright", "image_sentiment", "doc_detection"];
 var TEXT_TASKS = ["text_sentiment"];
 var ALL_TASKS = [...FILE_TASKS, ...TEXT_TASKS];
-async function filestackAnalyze(task, handleOrText, options) {
+async function filestackAnalyze(task, handleOrText, options, sec) {
   if (!hasApiKey()) return AUTH_ERROR;
   if (!ALL_TASKS.includes(task)) {
     return toolError("invalid_input", `Unknown task '${task}'. Valid: ${ALL_TASKS.join(", ")}`);
@@ -69345,7 +69361,9 @@ async function filestackAnalyze(task, handleOrText, options) {
     return toolError("invalid_input", task === "text_sentiment" ? "text is required" : "handle is required");
   }
   const isText = task === "text_sentiment";
-  const security = resolveSecurity(options, ["read", "convert"], isText ? void 0 : handleOrText);
+  const explicit = sec?.policy && sec?.signature ? sec : options;
+  const autoSigned = !(explicit?.policy && explicit?.signature);
+  const security = resolveSecurity(explicit, ["read", "convert"], isText ? void 0 : handleOrText);
   if (!security) return secretRequiredError(`The ${task} task`);
   const securitySeg = securitySegment(security);
   let taskSeg;
@@ -69372,7 +69390,7 @@ async function filestackAnalyze(task, handleOrText, options) {
     const res = await (0, import_node_fetch3.default)(url2);
     if (!res.ok) {
       const text = await res.text();
-      return toolError(res.status, text || res.statusText);
+      return toolError(res.status, withSecretHint(text || res.statusText, autoSigned));
     }
     const contentType = res.headers.get("content-type") ?? "";
     if (!contentType.includes("json")) {
@@ -69423,7 +69441,12 @@ function filestackConvertDocument(handleOrUrl, format, options, sec) {
   if (options?.pageorientation) params.push(`pageorientation:${options.pageorientation}`);
   if (options?.secure !== void 0) params.push(`secure:${options.secure}`);
   const isExternalUrl = /^https?:\/\//.test(handleOrUrl);
-  const { security, error: error2 } = urlSecurity(sec, ["read", "convert"], isExternalUrl ? void 0 : handleOrUrl);
+  const { security, error: error2 } = urlSecurity(
+    sec,
+    ["read", "convert"],
+    isExternalUrl ? void 0 : handleOrUrl,
+    isExternalUrl ? handleOrUrl : void 0
+  );
   if (error2) return error2;
   const outputSeg = (security ? `${securitySegment(security)}/` : "") + `output=${params.join(",")}`;
   const url2 = isExternalUrl ? `${CDN_BASE4}/${apiKey}/${outputSeg}/${encodeURIComponent(handleOrUrl)}` : `${CDN_BASE4}/${outputSeg}/${handleOrUrl}`;
@@ -69619,7 +69642,7 @@ function filestackScreenshotUrl(targetUrl, options, sec) {
   if (options?.delay !== void 0) params.push(`delay:${options.delay}`);
   if (options?.orientation) params.push(`orientation:${options.orientation}`);
   if (options?.device) params.push(`device:${options.device}`);
-  const { security, error: error2 } = urlSecurity(sec, ["read", "convert"]);
+  const { security, error: error2 } = urlSecurity(sec, ["read", "convert"], void 0, targetUrl);
   if (error2) return error2;
   const taskSeg = params.length ? `urlscreenshot=${params.join(",")}` : "urlscreenshot";
   const securityPart = security ? `${securitySegment(security)}/` : "";
@@ -69631,7 +69654,7 @@ function filestackScreenshotUrl(targetUrl, options, sec) {
 var import_node_fetch5 = __toESM(require_lib2());
 var CDN_BASE8 = "https://cdn.filestackcontent.com";
 var UUID_RE = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-async function filestackRunWorkflow(handleOrUrl, workflowId, options) {
+async function filestackRunWorkflow(handleOrUrl, workflowId, options, sec) {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
   if (!handleOrUrl) return toolError("invalid_input", "handleOrUrl is required");
@@ -69639,7 +69662,9 @@ async function filestackRunWorkflow(handleOrUrl, workflowId, options) {
     return toolError("invalid_input", "workflowId must be a UUID (find it in dev.filestack.com \u2192 Workflows)");
   }
   const isExternalUrl = /^https?:\/\//.test(handleOrUrl);
-  const security = resolveSecurity(options, ["convert", "runWorkflow"], isExternalUrl ? void 0 : handleOrUrl);
+  const explicit = sec?.policy && sec?.signature ? sec : options;
+  const autoSigned = !(explicit?.policy && explicit?.signature);
+  const security = resolveSecurity(explicit, ["convert", "runWorkflow"], isExternalUrl ? void 0 : handleOrUrl);
   if (!security) return secretRequiredError("Running a workflow");
   const segments = [securitySegment(security), `run_workflow=id:${workflowId}`];
   const url2 = isExternalUrl ? `${CDN_BASE8}/${apiKey}/${segments.join("/")}/${encodeURIComponent(handleOrUrl)}` : `${CDN_BASE8}/${segments.join("/")}/${handleOrUrl}`;
@@ -69647,7 +69672,7 @@ async function filestackRunWorkflow(handleOrUrl, workflowId, options) {
     const res = await (0, import_node_fetch5.default)(url2);
     if (!res.ok) {
       const text = await res.text();
-      return toolError(res.status, text || res.statusText);
+      return toolError(res.status, withSecretHint(text || res.statusText, autoSigned));
     }
     const data = await res.json();
     return success2(data);
@@ -69695,10 +69720,11 @@ var PREFETCH_URL = "https://upload.filestackapi.com/prefetch";
 async function filestackCheckSetup() {
   const { apiKey, appSecret } = getCredentials();
   const appSecretSet = appSecret !== null;
-  const secretNote = appSecretSet ? " App secret is configured (needed for AI analysis, workflows, deleting files and security-enabled apps)." : " No app secret is configured yet; it is needed for AI analysis, workflows, deleting files and security-enabled apps (Developer Portal \u2192 Security \u2192 App Secret).";
+  const secretNote = appSecretSet ? ' An app secret is configured (not verified: a wrong secret shows up as "signature not valid" errors). It is used for AI analysis, workflows, deleting files and security-enabled apps.' : " No app secret is configured yet; it is needed for AI analysis, workflows, deleting files and security-enabled apps (Developer Portal \u2192 Security \u2192 App Secret).";
   if (!apiKey) {
     return success2({
       apiKeySet: false,
+      apiKey: null,
       appSecretSet,
       keyValid: null,
       blocked: false,
@@ -69712,11 +69738,12 @@ async function filestackCheckSetup() {
       body: JSON.stringify({ apikey: apiKey })
     });
     if (res.ok) {
-      return success2({ apiKeySet: true, appSecretSet, keyValid: true, blocked: false, message: "API key works." + secretNote });
+      return success2({ apiKeySet: true, apiKey, appSecretSet, keyValid: true, blocked: false, message: "API key works." + secretNote });
     }
     if (res.status === 404) {
       return success2({
         apiKeySet: true,
+        apiKey,
         appSecretSet,
         keyValid: false,
         blocked: false,
@@ -69726,6 +69753,7 @@ async function filestackCheckSetup() {
     if (res.status === 429) {
       return success2({
         apiKeySet: true,
+        apiKey,
         appSecretSet,
         keyValid: true,
         blocked: true,
@@ -69735,6 +69763,7 @@ async function filestackCheckSetup() {
     if (res.status === 403) {
       return success2({
         apiKeySet: true,
+        apiKey,
         appSecretSet,
         keyValid: true,
         blocked: true,
@@ -69744,6 +69773,7 @@ async function filestackCheckSetup() {
     const text = await res.text();
     return success2({
       apiKeySet: true,
+      apiKey,
       appSecretSet,
       keyValid: null,
       blocked: false,
@@ -69753,6 +69783,7 @@ async function filestackCheckSetup() {
     const e = err;
     return success2({
       apiKeySet: true,
+      apiKey,
       appSecretSet,
       keyValid: null,
       blocked: false,
@@ -69934,8 +69965,9 @@ var TOOLS = [
         },
         options: {
           type: "object",
-          description: "Task-specific options: doc_detection (coords \u2014 default true, returns { coords: { x, y, width, height } }; preprocess); text_sentiment (text, language). Optional explicit security: policy, signature."
-        }
+          description: "Task-specific options: doc_detection (coords \u2014 default true, returns { coords: { x, y, width, height } }; preprocess); text_sentiment (text, language)."
+        },
+        ...API_SECURITY_PROPS
       },
       required: ["task", "handleOrText"]
     }
@@ -69997,7 +70029,7 @@ var TOOLS = [
   },
   {
     name: "filestack_zip_files",
-    description: "Build a CDN URL that bundles a list of file handles into a single ZIP archive. Pure URL construction \u2014 no API call until the URL is fetched.",
+    description: "Build a CDN URL that bundles a list of file handles into a single ZIP archive. Pure URL construction \u2014 no API call until the URL is fetched. Note: with signed: true the policy cannot be limited to these files, so the link grants read access to the whole app for 1 hour.",
     inputSchema: {
       type: "object",
       properties: {
@@ -70037,8 +70069,9 @@ var TOOLS = [
         workflowId: { type: "string", description: "Workflow UUID from dev.filestack.com -> Workflows" },
         options: {
           type: "object",
-          description: "Optional explicit security: { policy, signature } with calls convert and runWorkflow. Omit to sign automatically with the app secret."
-        }
+          description: "Optional explicit security: { policy, signature } with calls convert and runWorkflow (top-level policy/signature also work). Omit to sign automatically with the app secret."
+        },
+        ...API_SECURITY_PROPS
       },
       required: ["handleOrUrl", "workflowId"]
     }
@@ -70120,7 +70153,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         result = await filestackAnalyze(
           a.task,
           a.handleOrText,
-          a.options
+          a.options,
+          sec
         );
         break;
       case "filestack_convert_document":
@@ -70156,7 +70190,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         result = await filestackRunWorkflow(
           a.handleOrUrl,
           a.workflowId,
-          a.options
+          a.options,
+          sec
         );
         break;
       case "filestack_verify_webhook_signature":
