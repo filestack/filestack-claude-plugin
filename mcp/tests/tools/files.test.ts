@@ -116,16 +116,67 @@ describe('file tools', () => {
   });
 
   describe('filestackStoreUrl', () => {
-    it('stores a URL and returns handle', async () => {
-      const fileResult = { handle: 'newHandle', url: 'https://cdn.filestackcontent.com/newHandle', filename: 'image.jpg' };
-      nock('https://www.filestackapi.com')
-        .post('/api/store/S3')
-        .query({ key: TEST_KEY })
-        .reply(200, fileResult);
+    const SDK_RESPONSE = {
+      handle: 'h1', url: 'https://cdn.filestackcontent.com/h1', filename: 'a.jpg',
+      size: 10, type: 'image/jpeg', mimetype: 'image/jpeg', container: 'bucket', key: 'k',
+    };
 
-      const result = await filestackStoreUrl('https://example.com/image.jpg');
-      expect(result.error).toBeNull();
-      expect((result.result as { handle: string })?.handle).toBe('newHandle');
+    beforeEach(() => { mockInit.mockReset(); });
+
+    function sdkWith(storeURL: jest.Mock) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      mockInit.mockReturnValue({ storeURL, on: jest.fn() } as any);
+    }
+
+    it('stores a URL through client.storeURL and returns the handle', async () => {
+      const storeURL = jest.fn().mockResolvedValue(SDK_RESPONSE);
+      sdkWith(storeURL);
+
+      const result = await filestackStoreUrl('https://example.com/a.jpg', { path: '/x/', location: 's3' });
+
+      expect(mockInit).toHaveBeenCalledWith(TEST_KEY);
+      expect(storeURL).toHaveBeenCalledWith('https://example.com/a.jpg', { path: '/x/', location: 's3' }, undefined, undefined);
+      expect(result).toEqual({
+        result: { handle: 'h1', url: 'https://cdn.filestackcontent.com/h1', filename: 'a.jpg', size: 10, type: 'image/jpeg' },
+        error: null,
+      });
+    });
+
+    it('drops unknown store options', async () => {
+      const storeURL = jest.fn().mockResolvedValue(SDK_RESPONSE);
+      sdkWith(storeURL);
+      await filestackStoreUrl('https://example.com/a.jpg', { path: '/x/', foo: 1 });
+      expect(storeURL.mock.calls[0][1]).toEqual({ path: '/x/' });
+    });
+
+    it('passes security when the secret is set', async () => {
+      process.env.FILESTACK_APP_SECRET = 'test-app-secret';
+      const storeURL = jest.fn().mockResolvedValue(SDK_RESPONSE);
+      sdkWith(storeURL);
+      await filestackStoreUrl('https://example.com/a.jpg');
+      const security = storeURL.mock.calls[0][3] as { policy: string; signature: string };
+      expect(decodePolicy(security.policy).call).toEqual(['store', 'convert']);
+      expect(security.signature).toMatch(/^[0-9a-f]{64}$/);
+    });
+
+    it('maps SDK HTTP errors to the API status and reason', async () => {
+      sdkWith(jest.fn().mockRejectedValue({ message: 'Request failed', response: { status: 403, data: { error: 'Application blocked' } } }));
+      const result = await filestackStoreUrl('https://example.com/a.jpg');
+      expect(result).toEqual({ result: null, error: { code: 403, message: 'Store failed: Application blocked' } });
+    });
+
+    it('maps other SDK errors to a 500 with the message', async () => {
+      sdkWith(jest.fn().mockRejectedValue(new Error('Invalid store response {}')));
+      const result = await filestackStoreUrl('https://example.com/a.jpg');
+      expect(result).toEqual({ result: null, error: { code: 500, message: 'Invalid store response {}' } });
+    });
+
+    it('upload with a URL goes through storeURL', async () => {
+      const storeURL = jest.fn().mockResolvedValue(SDK_RESPONSE);
+      sdkWith(storeURL);
+      const result = await filestackUpload('https://example.com/a.jpg');
+      expect(storeURL).toHaveBeenCalled();
+      expect(result.result?.handle).toBe('h1');
     });
 
     it('returns onboarding error when no key is configured', async () => {

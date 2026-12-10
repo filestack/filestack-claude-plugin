@@ -44,7 +44,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'filestack_upload',
-    description: 'Upload a local file or remote URL to Filestack and return a file handle',
+    description: 'Upload a local file or remote URL to Filestack. Returns { handle, url, filename, size, type }.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -79,12 +79,13 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'filestack_store_url',
-    description: 'Store a remote URL to Filestack and return a file handle',
+    description: 'Fetch a remote URL and store it as a new Filestack file. Returns { handle, url, filename, size, type }.',
     inputSchema: {
       type: 'object',
       properties: {
         sourceUrl: { type: 'string', description: 'Remote URL to store' },
-        storeOptions: { type: 'object' },
+        storeOptions: { type: 'object', description: 'Optional: location (s3, gcs, azure, dropbox, rackspace), path, container, access (public/private), filename, region' },
+        ...API_SECURITY_PROPS,
       },
       required: ['sourceUrl'],
     },
@@ -357,7 +358,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         result = await filestackDelete(a.handle as string, a.policy as string, a.signature as string);
         break;
       case 'filestack_store_url':
-        result = await filestackStoreUrl(a.sourceUrl as string, a.storeOptions as Record<string, unknown>);
+        result = await filestackStoreUrl(a.sourceUrl as string, a.storeOptions as Record<string, unknown>, sec);
         break;
       case 'filestack_transform_url':
         result = filestackTransformUrl(a.handleOrUrl as string, a.transforms as Parameters<typeof filestackTransformUrl>[1], sec);

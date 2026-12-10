@@ -6,7 +6,6 @@ import { resolveSecurity, SecurityInput } from '../security-context';
 
 // Public docs use www.filestackapi.com; api.filestackapi.com also works (same backend)
 const API_BASE = 'https://www.filestackapi.com/api';
-const STORE_BASE = 'https://www.filestackapi.com/api/store/S3';
 
 const HANDLE_RE = /^[a-zA-Z0-9_\-]+$/;
 
@@ -35,7 +34,7 @@ export async function filestackUpload(
 
   // URL-based upload
   if (filePath.startsWith('http://') || filePath.startsWith('https://')) {
-    return filestackStoreUrl(filePath, storeOptions);
+    return filestackStoreUrl(filePath, storeOptions, sec);
   }
 
   // Local file upload via filestack-js. Check the path first: given a string that
@@ -134,29 +133,49 @@ export async function filestackDelete(
   }
 }
 
+const STORE_PARAM_KEYS = ['location', 'path', 'container', 'access', 'filename', 'region'] as const;
+
+function pickStoreParams(storeOptions?: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (!storeOptions) return undefined;
+  const picked: Record<string, unknown> = {};
+  for (const key of STORE_PARAM_KEYS) {
+    if (storeOptions[key] !== undefined) picked[key] = storeOptions[key];
+  }
+  return picked;
+}
+
+/**
+ * Store a remote URL as a new Filestack file. Uses filestack-js storeURL, which
+ * calls the processing API (/process) and returns the new handle.
+ */
 export async function filestackStoreUrl(
   sourceUrl: string,
-  storeOptions?: Record<string, unknown>
+  storeOptions?: Record<string, unknown>,
+  sec?: SecurityInput
 ): Promise<ToolResult<FileResult>> {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
 
   try {
-    const body: Record<string, unknown> = { url: sourceUrl, ...storeOptions };
-    const res = await fetch(`${STORE_BASE}?key=${apiKey}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+    const { init } = await import('filestack-js');
+    const client = init(apiKey as string);
+    const security = resolveSecurity(sec, ['store', 'convert']) ?? undefined;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const res = await client.storeURL(sourceUrl, pickStoreParams(storeOptions) as any, undefined, security) as Record<string, unknown>;
+    return success({
+      handle: res.handle as string,
+      url: res.url as string,
+      filename: res.filename as string,
+      size: res.size as number | undefined,
+      type: (res.type ?? res.mimetype) as string | undefined,
     });
-
-    if (!res.ok) {
-      const text = await res.text();
-      return toolError(res.status, text || res.statusText);
-    }
-    const data = await res.json() as FileResult;
-    return success(data);
   } catch (err: unknown) {
-    const e = err as { message?: string };
-    return toolError(500, `Network error: ${e.message ?? 'Request failed'}`);
+    const e = err as { message?: string; response?: { status?: number; data?: unknown } };
+    if (e.response?.status) {
+      const data = e.response.data as { error?: string } | string | undefined;
+      const reason = typeof data === 'string' ? data : data?.error ?? e.message ?? 'request failed';
+      return toolError(e.response.status, `Store failed: ${reason}`);
+    }
+    return toolError(500, e.message ?? 'Store failed');
   }
 }
