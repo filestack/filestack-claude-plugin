@@ -8,7 +8,7 @@
         { "name": "width", "type": "number", "description": "Width in pixels" },
         { "name": "height", "type": "number", "description": "Height in pixels" },
         { "name": "fit", "type": "string", "values": ["clip", "crop", "scale", "max"], "description": "Resize strategy" },
-        { "name": "align", "type": "string", "values": ["top", "middle", "bottom", "left", "right", "center", "faces"], "description": "Alignment when cropping" }
+        { "name": "align", "type": "string", "values": ["top", "bottom", "left", "right", "center", "faces"], "description": "Alignment when cropping" }
       ]
     },
     {
@@ -89,7 +89,7 @@
       "category": "image",
       "description": "Apply oil-painting effect",
       "params": [
-        { "name": "amount", "type": "number", "description": "Effect intensity (2-100)" }
+        { "name": "amount", "type": "number", "description": "Effect intensity (1-10)" }
       ]
     },
     {
@@ -147,7 +147,7 @@
     {
       "name": "no_metadata",
       "category": "image",
-      "description": "Strip all EXIF, IPTC, XMP, and color profile metadata",
+      "description": "Request removal of embedded metadata. To reliably strip EXIF data (including GPS location), IPTC and XMP, use output with strip:true.",
       "params": []
     },
     {
@@ -440,13 +440,13 @@
       "category": "video",
       "description": "Transcode video via Telestream (async — returns a status URL to poll). Use filestack_convert_video tool for proper async handling.",
       "params": [
-        { "name": "preset", "type": "string", "description": "Output preset (h264, hls, dash, mp3, etc.)" },
+        { "name": "preset", "type": "string", "description": "Output preset. Common: h264, mp4, webm, mp3, m4a. Streaming: hls.variant, hls.variant.playlist, hls.variant.audio, dash.variant, dash.variant.audio, dash.variant.playlist (streaming needs custom S3 storage). Also: aac, avc.intra, h264.baseline, h264.hi, h265, h265.4K, imx, mpeg2, mpegps, mpegts.h264, mpegts.mpeg2, oga, ogg, ogg.hi, prores422, thumbnail, vorbis, webm.hi, webm.vp8, webm.vp9, xdcam." },
         { "name": "width", "type": "number", "description": "Output width" },
         { "name": "height", "type": "number", "description": "Output height" },
         { "name": "fps", "type": "number", "description": "Frames per second" },
         { "name": "video_bitrate", "type": "number", "description": "Video bitrate (kbps)" },
         { "name": "audio_bitrate", "type": "number", "description": "Audio bitrate (kbps)" },
-        { "name": "force", "type": "boolean", "description": "Force re-encode even if format matches" }
+        { "name": "force", "type": "boolean", "description": "Start a new conversion instead of returning the cached result for the same source and settings" }
       ]
     },
     {
@@ -474,9 +474,15 @@
       "category": "code",
       "description": "Minify a JavaScript source file via Babel/UglifyJS",
       "params": [
-        { "name": "gzip", "type": "boolean", "description": "Also gzip the output" },
-        { "name": "booleans", "type": "boolean", "description": "Optimize booleans" },
-        { "name": "mangle", "type": "boolean", "description": "Mangle variable names" }
+        { "name": "gzip", "type": "boolean", "description": "Also gzip the output (default false)" },
+        { "name": "mangle", "type": "boolean", "description": "Shorten variable names (default true)" },
+        { "name": "merge_vars", "type": "boolean", "description": "Merge variables (default true)" },
+        { "name": "remove_console", "type": "boolean", "description": "Remove console.* calls (default false)" },
+        { "name": "remove_undefined", "type": "boolean", "description": "Remove undefined assignments (default true)" },
+        { "name": "keep_fn_name", "type": "boolean", "description": "Keep function names (default false)" },
+        { "name": "keep_class_name", "type": "boolean", "description": "Keep class names (default false)" },
+        { "name": "targets", "type": "string", "description": "Browserslist targets for transpiling, e.g. \"> 1%\"" },
+        { "name": "use_babel_polyfill", "type": "boolean", "description": "Include the Babel polyfill (default false)" }
       ]
     },
     {
@@ -499,7 +505,8 @@
         { "name": "page", "type": "number", "description": "Page number to extract (PDF input)" },
         { "name": "density", "type": "number", "description": "Output DPI (PDF rasterization)" },
         { "name": "secure", "type": "boolean", "description": "Disable JavaScript in PDF output" },
-        { "name": "docinfo", "type": "boolean", "description": "Preserve document metadata" }
+        { "name": "docinfo", "type": "boolean", "description": "Preserve document metadata" },
+        { "name": "strip", "type": "boolean", "description": "Remove embedded metadata (EXIF including GPS location, IPTC, XMP) from the output. Recommended for privacy." }
       ]
     },
     {
@@ -521,8 +528,8 @@
       "category": "delivery",
       "description": "Set CDN cache behavior for the output",
       "params": [
-        { "name": "expiry", "type": "number", "description": "Cache TTL in seconds" },
-        { "name": "cache", "type": "boolean", "description": "Enable or disable caching" }
+        { "name": "false", "type": "boolean", "description": "true disables CDN caching for this URL (emitted as cache=false)" },
+        { "name": "expiry", "type": "number", "description": "Cache lifetime in seconds" }
       ]
     },
     {

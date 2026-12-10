@@ -9,7 +9,7 @@ const PROCESS_BASE = 'https://process.filestackapi.com';
 
 export interface Transform {
   operation: string;
-  params?: Record<string, string | number | boolean>;
+  params?: Record<string, unknown>;
 }
 
 function extractHandle(handleOrUrl: string): string {
@@ -21,14 +21,37 @@ function extractHandle(handleOrUrl: string): string {
   return handleOrUrl;
 }
 
+/**
+ * Format a parameter value the way filestack-js does (Filelink escapeValue /
+ * arrayToString): arrays become [a,b] (nested arrays recurse) and strings
+ * containing "/" or "," are wrapped in double quotes, so the CDN parser
+ * doesn't split them into separate params or tasks.
+ */
+export function formatParamValue(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(formatParamValue).join(',')}]`;
+  }
+  if (typeof value === 'string' && (value.includes('/') || value.includes(','))) {
+    return `"${value}"`;
+  }
+  return String(value);
+}
+
+function formatParams(params: Record<string, unknown>): string {
+  return Object.entries(params)
+    .map(([k, v]) => `${k}:${formatParamValue(v)}`)
+    .join(',');
+}
+
 function buildTransformSegment(t: Transform): string {
   if (!t.params || Object.keys(t.params).length === 0) {
     return t.operation;
   }
-  const paramStr = Object.entries(t.params)
-    .map(([k, v]) => `${k}:${v}`)
-    .join(',');
-  return `${t.operation}=${paramStr}`;
+  // The SDK emits "cache=false" (bare) to disable CDN caching.
+  if (t.operation === 'cache' && t.params.false === true && Object.keys(t.params).length === 1) {
+    return 'cache=false';
+  }
+  return `${t.operation}=${formatParams(t.params)}`;
 }
 
 export function filestackTransformUrl(
@@ -67,7 +90,7 @@ export async function filestackTransformApply(
   ];
 
   const storeSegment = storeOptions
-    ? `store=${Object.entries(storeOptions).map(([k, v]) => `${k}:${v}`).join(',')}`
+    ? `store=${formatParams(storeOptions)}`
     : 'store';
 
   try {
