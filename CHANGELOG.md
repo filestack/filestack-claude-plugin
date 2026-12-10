@@ -1,5 +1,80 @@
 # Changelog
 
+## 1.4.0
+
+Two themes. First, **Picker 4 by default**: code the plugin generates now uses filestack-js 4.x, which loads Picker 4 (folder upload, mini uploader, pause and resume, and Google's own pickers for Google Drive and Google Photos). Second, **everything the plugin teaches or does was checked against Filestack's behaviour**, so that someone with no coding background can complete a full integration through Claude.
+
+### Breaking
+
+- **No built-in demo key.** The plugin now asks for your Filestack API key when you install it, and optionally your app secret, which is stored securely. Change them with `/plugin configure filestack-claude-plugin@filestack-plugin` (or `/plugin` → Installed → Configure options). A shared demo key has usage limits and is not suitable for real integrations, so every call now runs against your own Filestack app. Cursor and older Claude Code versions can keep using the `FILESTACK_API_KEY` / `FILESTACK_APP_SECRET` environment variables.
+- **`filestack_video_status` now needs `handleOrUrl`:** the same source the conversion was submitted for.
+
+### Added
+
+- **`filestack_check_setup`:** checks that the API key is configured and valid, whether the app is blocked (free-plan limit reached or unpaid invoice), and whether an app secret is configured.
+- **Automatic signing.** When the app secret is configured, the tools sign their own requests with a short-lived policy. The secret never leaves your machine. Every tool also accepts an explicit `policy` + `signature`. URL builders (`transform_url`, `convert_document`, `zip_files`, `screenshot_url`) sign only when asked (`signed: true`).
+- **New `filestack-security` skill:**
+  - when a signed policy is needed;
+  - keeping the app secret on the server;
+  - signing policies in Node.js and Python;
+  - using them with `filestack.init`, `setSecurity` and filestack-react `clientOptions`;
+  - signed URLs;
+  - server-side AI, workflow and delete calls.
+
+### Changed
+
+- **`filestack-sdk-integration` skill defaults to filestack-js 4.x.**
+  - The CDN loader uses `filestack-js/4.x.x/filestack.min.js`, and npm installs use `filestack-js@^4`.
+  - Projects already on filestack-js 3.x stay on 3.x unless you agree to upgrade. That covers 3.x used directly, through filestack-react 6 or earlier, or from a 3.x CDN build.
+  - The upgrade steps cover the two options 4.x rejects (`googleAppOrigin`, `transformations.crop.autoCropArea`) and the one behaviour change (`uploadInBackground: false`).
+  - React is never upgraded to fit filestack-react 7.
+- **React defaults to filestack-react 7** (`PickerOverlay`, `PickerInline`, `PickerDropPane`, `FilestackProvider`) with its peer `filestack-js@^4`. Next.js gets an App Router picker page.
+- **Generated apps read the user's own key from `.env`,** which is kept out of git, with no fallback key. The app secret stays server-side.
+- **The Picker 4 options are documented,** and the `fromSources` list matches the SDK. Retired sources are marked legacy.
+- **Node.js server snippets install `tslib`** and state the Node.js floor (20.19+ or 22.12+).
+- **The MCP server uses filestack-js 4.x** (`^4.3.9`), bundled into `mcp/dist/bundle.js`.
+
+### Fixed
+
+**MCP tools**
+- **`filestack_upload` with a local path failed in installed plugins** with `Cannot find package 'filestack-js'`. The SDK is now bundled. Errors are specific: a missing path returns `invalid_input`, and API failures report their status and reason.
+- **`filestack_store_url`** (and `filestack_upload` of a URL) **stored the JSON request body as `untitled.json`** and reported success. It now stores through the SDK's `storeURL` and returns the new handle.
+- **`filestack_analyze` and `filestack_run_workflow` failed with 403 on every app:** Filestack always requires a signed policy for AI tasks and workflows. **`filestack_delete` failed the same way:** delete always needs a `remove` policy. All three now sign automatically when the app secret is set, and explain how to add it when it isn't.
+- **`filestack_video_status` polled a URL that never returns job status.** It now uses `video_status=uuid:<UUID>` on the source.
+- **Video presets:** `filestack_convert_video` offered `hls`/`dash` presets and an `email` option that don't exist. Presets are validated now; streaming uses `hls.variant…`/`dash.variant…`.
+- **Transform URLs broke on arrays and paths.** Arrays lost their brackets, and values containing `/` or `,` weren't quoted, so crop, watermark position, collage, PDF pages and store paths produced URLs Filestack rejects.
+- **`doc_detection` reported a "Network error".** It returned an image because `coords` defaults to false on Filestack. The tool now requests coordinates by default.
+- **Transform list:** `output` gains `strip` (reliable EXIF/GPS removal). Wrong parameters were fixed for `cache`, `minify_js`, `resize` `align` and the `oil_paint` range.
+- **Upload, retrieve, store-from-URL and transform-and-store failed once app security was turned on,** because there was no way to pass a policy. They now accept one, and sign automatically when the app secret is set.
+
+**Skills**
+- **The Express webhook verifier rejected every genuine webhook.** It read `req.rawBody`, which Express never sets. It now verifies the raw body Buffer. The skill also explains that a webhook which keeps failing is turned off and must be saved again.
+- **AI result shapes were wrong for 5 tasks:** `image_sentiment`, `text_sentiment`, `copyright`, `doc_detection` and `ocr`. The workflow webhook example read `job` instead of `jobid`.
+- **Error diagnosis:**
+  - 429 means the app is blocked, not rate limiting; only deletes are rate-limited.
+  - Added "Application blocked", "You don't have permission to perform this task", "security required for tasks", and the unknown-key responses.
+  - The key check now really tests the key.
+- **The domain whitelist was described as required.** It is optional and off by default; turning it on blocks every unlisted origin.
+- **App examples no longer call MCP tools.** They use server-side code instead.
+- **The skill listed `evernote` and `flickr` as picker sources,** which the SDK silently drops.
+
+### Tests
+
+- Packaging:
+  - filestack-js is bundled, not external;
+  - no demo key ships in any file;
+  - the install-time settings match what the MCP server reads;
+  - the manifest versions match the CHANGELOG.
+- Unit tests:
+  - credentials handling;
+  - `filestack_check_setup`;
+  - automatic signing and the policy contents for each tool;
+  - `storeURL`;
+  - transform formatting;
+  - video status and presets;
+  - `doc_detection`.
+- Content tests check the skills and README against the installed SDK's picker schema and against the facts above.
+
 ## 1.3.0
 
 Comprehensive Filestack coverage release. The plugin now exposes 19 MCP tools (was 10) covering intelligence, document conversion, video transcoding, archives, screenshots, workflows, and webhook helpers — alongside the existing file ops, transforms, and security tools.

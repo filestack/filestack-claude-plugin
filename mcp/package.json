@@ -25,15 +25,16 @@
   "scripts": {
     "build": "tsc",
     "postbuild": "chmod +x dist/index.js",
-    "bundle": "esbuild src/index.ts --bundle --platform=node --target=node18 --outfile=dist/bundle.js --external:filestack-js",
+    "bundle": "esbuild src/index.ts --bundle --platform=node --target=node18 --outfile=dist/bundle.js",
     "test": "jest",
     "test:integration": "FILESTACK_INTEGRATION=1 jest tests/integration",
     "prepublishOnly": "npm run build && npm test"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
-    "filestack-js": "^3.41.0",
-    "node-fetch": "^2.7.0"
+    "filestack-js": "^4.3.9",
+    "node-fetch": "^2.7.0",
+    "tslib": "^2.9.1"
   },
   "devDependencies": {
     "@types/jest": "^29.0.0",

@@ -1,64 +1,84 @@
 import fetch from 'node-fetch';
 import { getCredentials, hasApiKey } from '../auth';
 import { ToolResult, success, toolError, AUTH_ERROR } from '../types';
+import { resolveSecurity, securitySegment, SecurityInput } from '../security-context';
+import { formatParamValue } from './transform';
 
 const CDN_BASE = 'https://cdn.filestackcontent.com';
 
-export interface VideoConvertOptions {
-  width?: number;
-  height?: number;
-  fps?: number;
-  video_bitrate?: number;
-  audio_bitrate?: number;
-  audio_sample_rate?: number;
-  audio_channels?: number;
-  force?: boolean;
-  watermark_url?: string;
-  watermark_top?: number;
-  watermark_left?: number;
-  clip_length?: string; // hh:mm:ss
-  clip_offset?: string; // hh:mm:ss
-  // Async result delivery
-  email?: string;
-  upload_storage?: string;
-  upload_path?: string;
-  // S3 upload (when output should be stored back)
-  container?: string;
-  access?: 'public' | 'private';
-  title?: string;
+// video_convert presets accepted by Filestack. Streaming presets (hls.*, dash.*)
+// need custom S3 storage on the app.
+export const VIDEO_PRESETS = [
+  'aac', 'avc.intra', 'dash.variant', 'dash.variant.audio', 'dash.variant.playlist',
+  'h264', 'h264.baseline', 'h264.hi', 'h265', 'h265.4K',
+  'hls.variant', 'hls.variant.audio', 'hls.variant.playlist',
+  'imx', 'm4a', 'mp3', 'mp4', 'mpeg2', 'mpegps', 'mpegts.h264', 'mpegts.mpeg2',
+  'oga', 'ogg', 'ogg.hi', 'prores422', 'thumbnail', 'vorbis',
+  'webm', 'webm.hi', 'webm.vp8', 'webm.vp9', 'xdcam',
+] as const;
+
+// video_convert parameters accepted by Filestack (besides preset).
+export const VIDEO_OPTIONS = [
+  'access', 'aspect_mode', 'audio_bitrate', 'audio_channels', 'audio_codec', 'audio_sample_rate',
+  'clip_length', 'clip_offset', 'container', 'dash_profile', 'extname', 'filename', 'force', 'fps',
+  'height', 'keyframe_interval', 'location', 'mute_audio_tracks', 'path', 'quality', 'segment_time',
+  'thumbnail_offset', 'title', 'two_pass', 'upscale', 'video_bitrate',
+  'watermark_top', 'watermark_right', 'watermark_bottom', 'watermark_left', 'watermark_url', 'width',
+] as const;
+
+export type VideoConvertOptions = Partial<Record<typeof VIDEO_OPTIONS[number], string | number | boolean | Array<string | number>>>;
+
+function isUrl(source: string): boolean {
+  return /^https?:\/\//.test(source);
+}
+
+function sourceSegment(handleOrUrl: string): string {
+  return isUrl(handleOrUrl) ? encodeURIComponent(handleOrUrl) : handleOrUrl;
+}
+
+function statusUrl(apiKey: string, uuid: string, handleOrUrl: string, securityPart = ''): string {
+  return `${CDN_BASE}/${apiKey}/${securityPart}video_status=uuid:${uuid}/${sourceSegment(handleOrUrl)}`;
 }
 
 /**
- * Submit a video transcode job. Async — returns a UUID and a status_url that
- * the caller polls. The status endpoint returns { status: 'pending'|'started'|'completed'|'failed', data?: {...} }.
- *
- * Use a webhook (see filestack-webhook-setup skill) to be notified rather than
- * polling — the fp.video_converse event fires on completion.
+ * Submit a video transcode job. Async — returns a UUID and a status_url
+ * (cdn/<KEY>/video_status=uuid:<UUID>/<source>) to poll with filestack_video_status.
+ * The fp.video_converse webhook event also fires on completion.
  */
 export async function filestackConvertVideo(
   handleOrUrl: string,
   preset: string,
-  options?: VideoConvertOptions
+  options?: VideoConvertOptions,
+  sec?: SecurityInput
 ): Promise<ToolResult<{ uuid: string; status_url: string; timestamp: number }>> {
   if (!hasApiKey()) return AUTH_ERROR;
-  const { apiKey } = getCredentials();
+  const apiKey = getCredentials().apiKey as string;
 
   if (!handleOrUrl) return toolError('invalid_input', 'handleOrUrl is required');
-  if (!preset) return toolError('invalid_input', 'preset is required (e.g. h264, hls, dash, mp3, mp4, m4a, webm)');
-
-  const params: string[] = [`preset:${preset}`];
-  if (options) {
-    for (const [k, v] of Object.entries(options)) {
-      if (v !== undefined && v !== null) params.push(`${k}:${v}`);
-    }
+  if (!(VIDEO_PRESETS as readonly string[]).includes(preset)) {
+    return toolError(
+      'invalid_input',
+      `Unknown preset '${preset}'. Common: h264, mp4, webm, mp3, m4a. Streaming: hls.variant, hls.variant.playlist, dash.variant, dash.variant.playlist (needs custom S3 storage). All: ${VIDEO_PRESETS.join(', ')}`
+    );
   }
 
+  const params: string[] = [`preset:${preset}`];
+  for (const [k, v] of Object.entries(options ?? {})) {
+    if (v === undefined || v === null) continue;
+    if (!(VIDEO_OPTIONS as readonly string[]).includes(k)) {
+      return toolError('invalid_input', `Unknown video option '${k}'. Valid options: ${VIDEO_OPTIONS.join(', ')}`);
+    }
+    params.push(`${k}:${formatParamValue(v)}`);
+  }
+
+  const external = isUrl(handleOrUrl);
+  const security = resolveSecurity(sec, ['convert'], external ? undefined : handleOrUrl);
+  const securityPart = security ? `${securitySegment(security)}/` : '';
   const taskSeg = `video_convert=${params.join(',')}`;
-  const isExternalUrl = /^https?:\/\//.test(handleOrUrl);
   // External URLs need the apikey segment; bare handles do not.
-  const url = isExternalUrl
-    ? `${CDN_BASE}/${apiKey}/${taskSeg}/${encodeURIComponent(handleOrUrl)}`
-    : `${CDN_BASE}/${taskSeg}/${handleOrUrl}`;
+  const url = external
+    ? `${CDN_BASE}/${apiKey}/${securityPart}${taskSeg}/${encodeURIComponent(handleOrUrl)}`
+    : `${CDN_BASE}/${securityPart}${taskSeg}/${handleOrUrl}`;
 
   try {
     const res = await fetch(url);
@@ -72,7 +92,7 @@ export async function filestackConvertVideo(
     }
     return success({
       uuid: data.uuid,
-      status_url: `${CDN_BASE}/video_convert/${data.uuid}`,
+      status_url: statusUrl(apiKey, data.uuid, handleOrUrl),
       timestamp: data.timestamp ?? Date.now() / 1000,
     });
   } catch (err: unknown) {
@@ -82,19 +102,30 @@ export async function filestackConvertVideo(
 }
 
 /**
- * Poll a previously submitted video conversion job.
+ * Poll a previously submitted video conversion job:
+ * cdn/<KEY>/[security=…/]video_status=uuid:<UUID>/<handle or encoded URL>.
+ * The source must be the same handle or URL the job was submitted for.
  */
 export async function filestackVideoStatus(
-  uuid: string
+  uuid: string,
+  handleOrUrl: string,
+  sec?: SecurityInput
 ): Promise<ToolResult<Record<string, unknown>>> {
   if (!hasApiKey()) return AUTH_ERROR;
+  const apiKey = getCredentials().apiKey as string;
 
   if (!uuid || !/^[a-f0-9-]+$/i.test(uuid)) {
-    return toolError('invalid_input', 'uuid must be a valid UUID');
+    return toolError('invalid_input', 'uuid must be the UUID returned by filestack_convert_video');
+  }
+  if (!handleOrUrl) {
+    return toolError('invalid_input', 'handleOrUrl is required: the same file handle or URL the conversion was submitted for');
   }
 
+  const security = resolveSecurity(sec, ['convert'], isUrl(handleOrUrl) ? undefined : handleOrUrl);
+  const securityPart = security ? `${securitySegment(security)}/` : '';
+
   try {
-    const res = await fetch(`${CDN_BASE}/video_convert/${uuid}`);
+    const res = await fetch(statusUrl(apiKey, uuid, handleOrUrl, securityPart));
     if (!res.ok) {
       const text = await res.text();
       return toolError(res.status, text || res.statusText);

@@ -2,10 +2,12 @@
   "mcpServers": {
     "filestack": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/dist/bundle.js"],
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/mcp/dist/bundle.js"
+      ],
       "env": {
-        "FILESTACK_API_KEY": "${FILESTACK_API_KEY:-APQLlwqrRScGxhw78gs9Wz}",
-        "FILESTACK_APP_SECRET": "${FILESTACK_APP_SECRET:-}"
+        "FILESTACK_USER_CONFIG_API_KEY": "${user_config.filestack_api_key}",
+        "FILESTACK_USER_CONFIG_APP_SECRET": "${user_config.filestack_app_secret}"
       }
     }
   }

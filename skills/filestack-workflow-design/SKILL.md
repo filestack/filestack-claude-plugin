@@ -85,7 +85,7 @@ Upload (PDF/image) → doc_detection → (if detected) → ocr → store text al
 ### 3. Video upload + intelligence
 
 ```
-Upload (video) → virus_detection → video_convert (preset: h264, hls) → video_tagging → store outputs to S3
+Upload (video) → virus_detection → video_convert (preset: h264, or hls.variant.playlist for streaming) → video_tagging → store outputs to S3
 ```
 
 ### 4. Virus scan gate
@@ -96,37 +96,30 @@ Upload → virus_detection → (if clean) → store to user bucket
                      (if infected) → webhook "infected upload from user X" → discard
 ```
 
-## Invoking a Workflow from code
+## Invoking a Workflow
 
-Once a workflow is created in the Portal, run it via `filestack_run_workflow`:
+`run_workflow` **always** needs a signed policy with calls `convert` and `runWorkflow`, even when the app's security is off. The workflow feature must also be included in the app's plan.
 
-```ts
-const result = await callTool('filestack_run_workflow', {
-  handleOrUrl: 'abc123XYZ',
-  workflowId: '67d273c3-249c-4192-b228-9c3e1d003963',
-});
-// result.result contains { jobid, status, ... }
-```
+**Inside Claude Code:** use `filestack_run_workflow { handleOrUrl, workflowId }`. It signs the policy automatically once the app secret is configured (`/plugin configure filestack-claude-plugin@filestack-plugin`).
 
-For security-enabled apps, pre-generate a signed policy that includes BOTH `convert` AND `runWorkflow` in the `call` array:
+**In your app:** run it from your **server**, because the app secret signs the policy. This example uses `makeSecurity` from the `filestack-security` skill:
 
-```ts
-const { policy, signature } = await callTool('filestack_generate_signed_url', {
-  handle: 'abc123XYZ',
-  call: ['convert', 'runWorkflow'],
-  expiry: Math.floor(Date.now() / 1000) + 3600,
-});
-
-const result = await callTool('filestack_run_workflow', {
-  handleOrUrl: 'abc123XYZ',
-  workflowId: '67d273c3-249c-4192-b228-9c3e1d003963',
-  options: { policy, signature },
+```js
+// server: POST /api/process/:handle → { jobid, status, … }
+app.post('/api/process/:handle', requireLogin, async (req, res) => {
+  const { handle } = req.params;
+  const { policy, signature } = makeSecurity({ expiry: inMinutes(5), call: ['convert', 'runWorkflow'], handle });
+  const url = `https://cdn.filestackcontent.com/security=policy:${policy},signature:${signature}` +
+    `/run_workflow=id:${process.env.FILESTACK_WORKFLOW_ID}/${handle}`;
+  res.json(await fetch(url).then((r) => r.json()));
 });
 ```
+
+The response contains a `jobid`. The `fs.workflow` webhook below carries the same `jobid` when the run finishes.
 
 ## Receiving Workflow completion (webhooks)
 
-Configure a webhook in the Developer Portal subscribed to `fs.workflow` events. Use `filestack_verify_webhook_signature` in your receiver to authenticate. Payload shape:
+Configure a webhook in the Developer Portal subscribed to `fs.workflow` events. Verify the `FS-Signature` header in your receiver; the code is in the `filestack-webhook-setup` skill. Payload shape:
 
 ```json
 {
@@ -135,18 +128,18 @@ Configure a webhook in the Developer Portal subscribed to `fs.workflow` events. 
   "timestamp": 1710000000,
   "text": {
     "workflow": "67d273c3-249c-4192-b228-9c3e1d003963",
-    "job": "job-uuid",
+    "jobid": "job-uuid",
     "status": "Finished",
     "sources": ["abc123XYZ"],
     "results": {
-      "store_1": { "url": "...", "handle": "..." },
-      "store_2": { "url": "...", "handle": "..." }
+      "store_1": { "url": "https://cdn.filestackcontent.com/<HANDLE>", "mimetype": "image/jpeg" },
+      "store_2": { "url": "https://cdn.filestackcontent.com/<HANDLE>", "mimetype": "image/jpeg" }
     }
   }
 }
 ```
 
-The `results` object is keyed by the **task name** as set in the workflow designer (rename your store tasks to something meaningful like `store_public` / `store_quarantine`).
+The `results` object is keyed by the **task name** as set in the workflow designer (rename your store tasks to something meaningful like `store_public` / `store_quarantine`). Each result has a `url`. The stored file's handle is the last path segment of that URL. Match the run to your request with `text.jobid`.
 
 ## Triggering on upload
 
@@ -165,7 +158,8 @@ This emits a workflow job for each completed upload — fire-and-forget.
 
 ## Troubleshooting
 
-- **Workflow returns 403**: policy is missing `runWorkflow` AND/OR `convert` calls. Both are required.
+- **Workflow returns 403 "security required for tasks"**: every `run_workflow` call needs a signed policy with both `convert` and `runWorkflow`, even when app security is off.
+- **Workflow returns 403 "You don't have permission to perform this task"**: workflows aren't included in the app's plan.
 - **Workflow stuck in pending**: check the workflow logs in the Developer Portal → Workflows → click the job. Most often a downstream task (storage, webhook) is misconfigured.
 - **Webhook never fires**: confirm the webhook is subscribed to `fs.workflow` (not `fp.upload`). The two are separate event types.
 - **Conditional branch never taken**: condition comparisons are strict (e.g. `sfw == true` vs `sfw == "true"`); check the upstream task's actual output type in the workflow logs.

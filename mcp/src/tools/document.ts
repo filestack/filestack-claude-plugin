@@ -1,5 +1,6 @@
 import { getCredentials, hasApiKey } from '../auth';
 import { ToolResult, success, toolError, AUTH_ERROR } from '../types';
+import { securitySegment, urlSecurity, SecurityInput } from '../security-context';
 
 const CDN_BASE = 'https://cdn.filestackcontent.com';
 
@@ -26,7 +27,8 @@ export interface ConvertDocumentOptions {
 export function filestackConvertDocument(
   handleOrUrl: string,
   format: string,
-  options?: ConvertDocumentOptions
+  options?: ConvertDocumentOptions,
+  sec?: SecurityInput
 ): ToolResult<{ url: string }> {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
@@ -44,10 +46,16 @@ export function filestackConvertDocument(
   if (options?.pageorientation) params.push(`pageorientation:${options.pageorientation}`);
   if (options?.secure !== undefined) params.push(`secure:${options.secure}`);
 
-  const outputSeg = `output=${params.join(',')}`;
+  const isExternalUrl = /^https?:\/\//.test(handleOrUrl);
+  const { security, error } = urlSecurity(
+    sec, ['read', 'convert'],
+    isExternalUrl ? undefined : handleOrUrl,
+    isExternalUrl ? handleOrUrl : undefined
+  );
+  if (error) return error;
+  const outputSeg = (security ? `${securitySegment(security)}/` : '') + `output=${params.join(',')}`;
 
   // External URL inputs need the apikey segment; bare handles do not.
-  const isExternalUrl = /^https?:\/\//.test(handleOrUrl);
   const url = isExternalUrl
     ? `${CDN_BASE}/${apiKey}/${outputSeg}/${encodeURIComponent(handleOrUrl)}`
     : `${CDN_BASE}/${outputSeg}/${handleOrUrl}`;

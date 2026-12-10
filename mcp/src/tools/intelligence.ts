@@ -1,6 +1,7 @@
 import fetch from 'node-fetch';
 import { getCredentials, hasApiKey } from '../auth';
-import { ToolResult, success, toolError, AUTH_ERROR } from '../types';
+import { ToolResult, success, toolError, AUTH_ERROR, secretRequiredError } from '../types';
+import { resolveSecurity, securitySegment, withSecretHint, SecurityInput } from '../security-context';
 
 const CDN_BASE = 'https://cdn.filestackcontent.com';
 
@@ -23,7 +24,8 @@ export interface AnalyzeOptions {
   // text_sentiment only
   text?: string;
   language?: string;
-  // security (text_sentiment REQUIRES this; other tasks need it if app security is enabled)
+  // Optional explicit security. Every intelligence task always requires a signed
+  // policy (calls: read, convert); without these the tool signs one with the app secret.
   policy?: string;
   signature?: string;
 }
@@ -32,14 +34,15 @@ export interface AnalyzeOptions {
  * Run a Filestack intelligence task against a file handle (or for text_sentiment, a text string).
  * All tasks resolve to CDN URLs and return JSON.
  *
- * Security note: when the app has security enabled, the caller must pre-generate
- * a signed URL via filestack_generate_signed_url and pass `handleOrUrl` as the
- * full signed URL — this tool composes the task segment in front of the handle.
+ * Security: intelligence tasks are always secured on Filestack's side, whatever the
+ * app's security setting, so every request carries a policy (calls: read, convert)
+ * signed with the app secret — or the explicit options.policy/options.signature.
  */
 export async function filestackAnalyze(
   task: string,
   handleOrText: string,
-  options?: AnalyzeOptions
+  options?: AnalyzeOptions,
+  sec?: SecurityInput
 ): Promise<ToolResult<Record<string, unknown>>> {
   if (!hasApiKey()) return AUTH_ERROR;
 
@@ -50,17 +53,16 @@ export async function filestackAnalyze(
     return toolError('invalid_input', task === 'text_sentiment' ? 'text is required' : 'handle is required');
   }
 
-  const securitySeg = options?.policy && options?.signature
-    ? `security=policy:${options.policy},signature:${options.signature}`
-    : null;
+  const isText = task === 'text_sentiment';
+  const explicit = sec?.policy && sec?.signature ? sec : options;
+  const autoSigned = !(explicit?.policy && explicit?.signature);
+  const security = resolveSecurity(explicit, ['read', 'convert'], isText ? undefined : handleOrText);
+  if (!security) return secretRequiredError(`The ${task} task`);
+  const securitySeg = securitySegment(security);
 
   let taskSeg: string;
   let pathSuffix: string;
-  if (task === 'text_sentiment') {
-    // text_sentiment REQUIRES security per docs
-    if (!securitySeg) {
-      return toolError('invalid_input', 'text_sentiment requires a signed policy. Pass options.policy and options.signature (use filestack_generate_signed_url with call: ["convert"]).');
-    }
+  if (isText) {
     const text = options?.text ?? handleOrText;
     const language = options?.language;
     const escaped = encodeURIComponent(text);
@@ -68,24 +70,32 @@ export async function filestackAnalyze(
     taskSeg = `text_sentiment=text:"${escaped}"${langSeg}`;
     pathSuffix = ''; // no handle for text_sentiment
   } else if (task === 'doc_detection') {
-    const segs: string[] = [];
-    if (options?.coords !== undefined) segs.push(`coords:${options.coords}`);
+    // coords:true returns JSON { coords: { x, y, width, height } }; with coords:false
+    // Filestack returns the cropped document image instead of JSON.
+    const segs: string[] = [`coords:${options?.coords ?? true}`];
     if (options?.preprocess !== undefined) segs.push(`preprocess:${options.preprocess}`);
-    taskSeg = segs.length ? `doc_detection=${segs.join(',')}` : 'doc_detection';
+    taskSeg = `doc_detection=${segs.join(',')}`;
     pathSuffix = `/${encodeURIComponent(handleOrText)}`;
   } else {
     taskSeg = task;
     pathSuffix = `/${encodeURIComponent(handleOrText)}`;
   }
 
-  const segments = securitySeg ? `${securitySeg}/${taskSeg}` : taskSeg;
+  const segments = `${securitySeg}/${taskSeg}`;
   const url = `${CDN_BASE}/${segments}${pathSuffix}`;
 
   try {
     const res = await fetch(url);
     if (!res.ok) {
       const text = await res.text();
-      return toolError(res.status, text || res.statusText);
+      return toolError(res.status, withSecretHint(text || res.statusText, autoSigned));
+    }
+    const contentType = res.headers.get('content-type') ?? '';
+    if (!contentType.includes('json')) {
+      const hint = task === 'doc_detection'
+        ? ' doc_detection only returns JSON with coords:true; with coords:false it returns the cropped document image (use filestack_transform_url for that).'
+        : '';
+      return toolError(415, `The ${task} task returned ${contentType || 'a file'} instead of JSON.${hint}`);
     }
     const data = await res.json() as Record<string, unknown>;
     return success(data);

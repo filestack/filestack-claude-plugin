@@ -12,104 +12,90 @@ description: >
 
 # Filestack Intelligence
 
-Filestack exposes AI/ML capabilities as **CDN transformation tasks** that take a file handle and return JSON. They are backed by AWS Rekognition, Google Cloud Vision, AWS Comprehend/Transcribe, PicScout (copyright), and proprietary models.
+Filestack exposes AI/ML capabilities as **CDN tasks** that take a file handle (or, for `text_sentiment`, text) and return JSON. They are backed by AWS Rekognition and Comprehend, Google Cloud Vision, PicScout (copyright) and Filestack's own models.
 
-Use `filestack_analyze` to invoke them — one tool, one `task` param.
+**Two requirements apply to every task, on every app:**
 
-## Tasks
+1. **A signed security policy, always**, with calls `read` and `convert`, signed with the app secret. This applies even when the app's security is turned off. Without it, Filestack answers 403 "security required for tasks".
+2. **The task must be included in the app's plan** (AI add-ons). Otherwise Filestack answers 403 "You don't have permission to perform this task".
 
-| Task | Input | Output | Backed by | Use case |
-|---|---|---|---|---|
-| `tags` | image handle | `{ tags: { auto: { keyword: confidence } } }` | AWS Rekognition + Google Vision (best-of-both) | Auto-tagging for search/discovery |
-| `sfw` | image handle | `{ sfw: boolean }` (true = safe) | AWS Rekognition moderation labels | User-generated content moderation |
-| `caption` | image handle | `{ caption: "a photo of a..." }` | Vision-language model | Auto alt-text, accessibility, content description |
-| `ocr` | image / PDF handle | `{ text: "...", confidence, blocks: [...] }` | Google Cloud Vision OCR | Receipts, invoices, signage, document digitization |
-| `copyright` | image handle | `{ copyright: boolean, matches: [...] }` | PicScout / Getty Images | Detect stock photos / IP violation before publishing |
-| `doc_detection` | photo of a document | `{ detected: boolean, corners?: [[x,y]...] }` | Proprietary model | Mobile scanning UX — detect doc edges in a phone photo |
-| `image_sentiment` | image handle (with faces) | `{ sentiment: "positive\|neutral\|negative", confidence }` | AWS Rekognition emotions | Detect mood / engagement in user photos |
-| `text_sentiment` | text string (no handle) | `{ sentiment, confidence, language }` | AWS Comprehend | Analyze captions, comments, reviews |
+## Inside Claude Code
+
+Use the `filestack_analyze` tool: one tool, one `task` parameter. It signs the policy automatically once the app secret is configured. Add the secret with `/plugin configure filestack-claude-plugin@filestack-plugin`, as its second, optional field. Example tool call: `filestack_analyze { task: "sfw", handleOrText: "<HANDLE>" }`.
+
+## Tasks and their results
+
+The tool returns the JSON below, wrapped as `{ result: <JSON>, error: null }`.
+
+| Task | Input | Response JSON | Use case |
+|---|---|---|---|
+| `tags` | image handle | `{ "tags": { "auto": { "cat": 99, … } } }`, with scores 0–100 | Auto-tagging for search and discovery |
+| `sfw` | image handle | `{ "sfw": true }` (true = safe) | Moderating user uploads |
+| `caption` | image handle | `{ "caption": "a cat sitting on a sofa" }` | Alt text, accessibility |
+| `ocr` | image / PDF handle | `{ "text": "…", "document": { "text_areas": [{ "bounding_box", "text", "lines": [{ "words": […] }] }] }, "text_area_percentage": 23.4 }` | Receipts, invoices, signage |
+| `copyright` | image handle | `{ "copyright": true, "licenses": [{ "imageDetails": { "licensingInfo": [{ "name", "purchaseUrl", … }] } }] }` | Stock-photo / IP checks before publishing |
+| `doc_detection` | photo of a document | with `coords:true`: `{ "coords": { "x", "y", "width", "height" } }` | Find the document in a phone photo |
+| `image_sentiment` | image with faces | `{ "emotions": { "HAPPY": 99.7, "CALM": 0.2, … } }`, 0–100 per emotion; `{ "emotions": {} }` if no face is found | Mood in user photos |
+| `text_sentiment` | text (no handle) | `{ "emotions": { "Positive": 0.99, "Negative": 0.0, "Neutral": 0.01, "Mixed": 0.0 } }`, scores 0–1 | Reviews, comments |
+
+Notes:
+
+- **`doc_detection`**
+  - The plugin tool defaults to `coords:true`. With `coords:false` Filestack returns the cropped document **image** instead of JSON.
+  - It returns one bounding box. There is no `detected` flag: when no document is found, the box covers the whole image.
+- **`text_sentiment`** has no single label. Take the highest score, e.g. `Object.entries(emotions).sort((a, b) => b[1] - a[1])[0][0]`.
+- **Video intelligence** (`video_sfw`, `video_tagging`) is not a direct task. Run it through a Workflow (`filestack_run_workflow`).
 
 ## Choosing the right task
 
-- **Moderation pipeline** (UGC platforms): chain `sfw` then `tags`. If `sfw=false`, reject; if `sfw=true` but tags contain words like "weapon" / "violence", flag for review.
-- **Alt-text / accessibility**: `caption` — single natural-language sentence.
-- **Search/categorization**: `tags` — gives you 20-50 keywords with confidence scores.
-- **Compliance** (stock photo enforcement, DMCA risk): `copyright` before allowing user uploads to be displayed publicly.
-- **Mobile doc scanner**: `doc_detection` returns corners; combine with `partial_pixelate` on sensitive regions.
-- **Reviews / comments analysis**: `text_sentiment` — no file needed, pass the text directly.
+- **Moderation pipeline:** `sfw` first. If `sfw` is false, reject the file. If it is true but `tags` contain words like "weapon", flag it for review.
+- **Alt text:** `caption`.
+- **Search / categorization:** `tags`. Filter at a score of about 60–70.
+- **Compliance:** `copyright` before showing uploads publicly.
+- **Document scanner:** `doc_detection` to find the page, then `ocr` for the text.
+- **Reviews / comments:** `text_sentiment`.
 
-## Examples
+## In your app: call AI tasks from your server
 
-**One-shot SFW + tags moderation check**
+The policy must be signed with the app secret, so these calls belong on your **server**, never in browser code. The examples below use the `makeSecurity` helper from the `filestack-security` skill.
 
-```ts
-// In your upload handler, after filestack_upload
-const sfw = await callTool('filestack_analyze', { task: 'sfw', handleOrText: handle });
-if (!sfw.result.sfw) return reject('NSFW content detected');
+```js
+// server: GET /api/moderate/:handle → { ok, reasons }
+app.get('/api/moderate/:handle', requireLogin, async (req, res) => {
+  const { handle } = req.params;
+  const { policy, signature } = makeSecurity({ expiry: inMinutes(5), call: ['read', 'convert'], handle });
+  const cdn = `https://cdn.filestackcontent.com/security=policy:${policy},signature:${signature}`;
+  const get = (task) => fetch(`${cdn}/${task}/${handle}`).then((r) => r.json());
 
-const tags = await callTool('filestack_analyze', { task: 'tags', handleOrText: handle });
-const auto = tags.result.tags.auto;
-const flagged = ['weapon', 'violence', 'drug'].filter(k =>
-  Object.keys(auto).some(t => t.toLowerCase().includes(k))
-);
-if (flagged.length) return flagForReview({ handle, reasons: flagged });
-```
+  const { sfw } = await get('sfw');
+  if (!sfw) return res.json({ ok: false, reasons: ['nsfw'] });
 
-**Generate caption + tags in one pass** (for SEO alt-text + indexing)
-
-```ts
-const [cap, tags] = await Promise.all([
-  callTool('filestack_analyze', { task: 'caption', handleOrText: handle }),
-  callTool('filestack_analyze', { task: 'tags', handleOrText: handle }),
-]);
-const altText = cap.result.caption;
-const keywords = Object.entries(tags.result.tags.auto)
-  .filter(([, conf]) => Number(conf) > 70)
-  .map(([k]) => k);
-```
-
-**OCR a receipt photo**
-
-```ts
-const ocr = await callTool('filestack_analyze', { task: 'ocr', handleOrText: handle });
-// ocr.result.text — full text in reading order
-// ocr.result.blocks — bounding boxes if you need positional info
-```
-
-**Detect document edges before further processing**
-
-```ts
-const doc = await callTool('filestack_analyze', {
-  task: 'doc_detection',
-  handleOrText: handle,
-  options: { coords: true, preprocess: true },
+  const { tags } = await get('tags');
+  const flagged = ['weapon', 'violence', 'drug'].filter((word) =>
+    Object.keys(tags.auto).some((tag) => tag.toLowerCase().includes(word)));
+  res.json({ ok: flagged.length === 0, reasons: flagged });
 });
-// doc.result.corners → use to crop the photo to just the document
 ```
 
-**Sentiment on user reviews**
+For the other tasks, use the same pattern with a different task segment:
 
-```ts
-const sent = await callTool('filestack_analyze', {
-  task: 'text_sentiment',
-  handleOrText: 'This product changed my life',
-  options: { language: 'en' },
-});
-// sent.result.sentiment === 'positive'
-```
+- **Caption:** `${cdn}/caption/${handle}` gives `caption`.
+- **OCR:** `${cdn}/ocr/${handle}` gives `text` and `document.text_areas`.
+- **Document detection:** `${cdn}/doc_detection=coords:true/${handle}` gives `coords`.
+- **Copyright:** `${cdn}/copyright/${handle}` gives `copyright` and `licenses`.
+- **Text sentiment:** has no handle; scope the policy without `handle`:
+
+  ```js
+  const { policy, signature } = makeSecurity({ expiry: inMinutes(5), call: ['read', 'convert'] });
+  const url = `https://cdn.filestackcontent.com/security=policy:${policy},signature:${signature}` +
+    `/text_sentiment=text:"${encodeURIComponent(review)}"`;
+  const { emotions } = await fetch(url).then((r) => r.json());
+  ```
 
 ## Important notes
 
-1. **Security policies must include `convert`**. For security-enabled apps, the policy used to sign the request needs `convert` in the `call` array — `read` alone won't work for intelligence tasks. Generate the policy via `filestack_generate_signed_url` with `call: ['read', 'convert']`.
-
-2. **`tags` returns confidence scores 0-100**, not 0-1. Threshold at ~60-70 for high-precision filtering.
-
-3. **`sfw` is binary**, not a probability. Don't show partial confidence; Filestack does the thresholding server-side.
-
-4. **`text_sentiment` does NOT take a handle** — pass the raw text in `handleOrText` and optionally `options.language`. Other tasks all take a handle.
-
-5. **Caching**: All intelligence results are CDN-cached by handle for 24h. Re-calling `filestack_analyze` with the same handle is free.
-
-6. **Cost / limits**: Intelligence tasks count against a separate quota in the Filestack Developer Portal. Heavy usage benefits from batching via `filestack_run_workflow` with a designed pipeline (e.g., upload → sfw → tags → store metadata in one async job).
-
-7. **Video intelligence** (`video_sfw`, `video_tagging`) is **NOT** exposed via direct transform tasks — it must go through Workflows. Use `filestack_run_workflow` with a workflow that includes the relevant video intelligence step.
+1. **The policy is always required** (calls `read` + `convert`), whatever the app's security setting. See `filestack-security`.
+2. **`tags` scores are 0–100**, not 0–1. **`sfw` is a boolean**: Filestack does the thresholding.
+3. **`text_sentiment` takes text, not a handle.** Pass it in `handleOrText`, optionally with `options.language`.
+4. **Results are cached by the CDN**, so repeating the same request for the same file is fast.
+5. **Plan features:** each AI task must be enabled on the app's plan. A 403 "You don't have permission to perform this task" means it isn't.

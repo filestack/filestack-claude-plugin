@@ -1,5 +1,6 @@
 import { getCredentials, hasApiKey } from '../auth';
 import { ToolResult, success, toolError, AUTH_ERROR } from '../types';
+import { securitySegment, urlSecurity, SecurityInput } from '../security-context';
 
 const CDN_BASE = 'https://cdn.filestackcontent.com';
 
@@ -19,7 +20,8 @@ export interface ScreenshotOptions {
  */
 export function filestackScreenshotUrl(
   targetUrl: string,
-  options?: ScreenshotOptions
+  options?: ScreenshotOptions,
+  sec?: SecurityInput
 ): ToolResult<{ url: string }> {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
@@ -37,7 +39,10 @@ export function filestackScreenshotUrl(
   if (options?.orientation) params.push(`orientation:${options.orientation}`);
   if (options?.device) params.push(`device:${options.device}`);
 
+  const { security, error } = urlSecurity(sec, ['read', 'convert'], undefined, targetUrl);
+  if (error) return error;
   const taskSeg = params.length ? `urlscreenshot=${params.join(',')}` : 'urlscreenshot';
-  const url = `${CDN_BASE}/${apiKey}/${taskSeg}/${encodeURIComponent(targetUrl)}`;
+  const securityPart = security ? `${securitySegment(security)}/` : '';
+  const url = `${CDN_BASE}/${apiKey}/${securityPart}${taskSeg}/${encodeURIComponent(targetUrl)}`;
   return success({ url });
 }

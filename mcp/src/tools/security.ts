@@ -1,13 +1,13 @@
 import { createHmac } from 'crypto';
-import { hasApiKey, hasAppSecret, getCredentials } from '../auth';
-import { ToolResult, success, toolError, AUTH_ERROR, SECRET_ERROR } from '../types';
+import { hasAppSecret, getCredentials } from '../auth';
+import { ToolResult, success, toolError, SECRET_ERROR } from '../types';
 
 const CDN_BASE = 'https://cdn.filestackcontent.com';
 
 // Official policy call enum per filestack-js schema. 'revoke' is a deprecated server-side
 // alias for 'remove' — omitted here so the plugin always emits the modern form.
 const VALID_CALLS = ['pick', 'read', 'stat', 'write', 'writeUrl', 'store', 'convert', 'remove', 'exif', 'runWorkflow'] as const;
-type PolicyCall = typeof VALID_CALLS[number];
+export type PolicyCall = typeof VALID_CALLS[number];
 
 export interface PolicyOptions {
   call: PolicyCall | PolicyCall[];
@@ -80,7 +80,7 @@ export function filestackGenerateSignedUrl(
   handle: string,
   options: PolicyOptions
 ): ToolResult<SignedUrlResult> {
-  if (!hasApiKey()) return AUTH_ERROR;
+  // Signed handle URLs don't carry the API key, so only the secret is needed.
   if (!hasAppSecret()) return SECRET_ERROR;
 
   const policyResult = filestackGeneratePolicy(options);

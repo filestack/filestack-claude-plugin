@@ -1,6 +1,7 @@
 import fetch from 'node-fetch';
 import { getCredentials, hasApiKey } from '../auth';
-import { ToolResult, success, toolError, AUTH_ERROR } from '../types';
+import { ToolResult, success, toolError, AUTH_ERROR, secretRequiredError } from '../types';
+import { resolveSecurity, securitySegment, withSecretHint, SecurityInput } from '../security-context';
 
 const CDN_BASE = 'https://cdn.filestackcontent.com';
 
@@ -18,14 +19,17 @@ export interface RunWorkflowOptions {
  * CDN — the response contains the workflow run ID, which fp.workflow webhook
  * events reference.
  *
- * URL form (bare):     cdn.filestackcontent.com/run_workflow=id:<WF>/<handle>
- * URL form (signed):   cdn.filestackcontent.com/security=policy:<P>,signature:<S>/run_workflow=id:<WF>/<handle>
- * URL form (ext URL):  cdn.filestackcontent.com/<APIKEY>/run_workflow=id:<WF>/<external_url>
+ * run_workflow is always secured on Filestack's side, so every request carries a
+ * policy (calls: convert, runWorkflow) signed with the app secret, or the explicit pair.
+ *
+ * URL form (handle):   cdn.filestackcontent.com/security=policy:<P>,signature:<S>/run_workflow=id:<WF>/<handle>
+ * URL form (ext URL):  cdn.filestackcontent.com/<APIKEY>/security=…/run_workflow=id:<WF>/<external_url>
  */
 export async function filestackRunWorkflow(
   handleOrUrl: string,
   workflowId: string,
-  options?: RunWorkflowOptions
+  options?: RunWorkflowOptions,
+  sec?: SecurityInput
 ): Promise<ToolResult<Record<string, unknown>>> {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
@@ -35,13 +39,13 @@ export async function filestackRunWorkflow(
     return toolError('invalid_input', 'workflowId must be a UUID (find it in dev.filestack.com → Workflows)');
   }
 
-  const segments: string[] = [];
-  if (options?.policy && options?.signature) {
-    segments.push(`security=policy:${options.policy},signature:${options.signature}`);
-  }
-  segments.push(`run_workflow=id:${workflowId}`);
-
   const isExternalUrl = /^https?:\/\//.test(handleOrUrl);
+  const explicit = sec?.policy && sec?.signature ? sec : options;
+  const autoSigned = !(explicit?.policy && explicit?.signature);
+  const security = resolveSecurity(explicit, ['convert', 'runWorkflow'], isExternalUrl ? undefined : handleOrUrl);
+  if (!security) return secretRequiredError('Running a workflow');
+  const segments = [securitySegment(security), `run_workflow=id:${workflowId}`];
+
   const url = isExternalUrl
     ? `${CDN_BASE}/${apiKey}/${segments.join('/')}/${encodeURIComponent(handleOrUrl)}`
     : `${CDN_BASE}/${segments.join('/')}/${handleOrUrl}`;
@@ -50,7 +54,7 @@ export async function filestackRunWorkflow(
     const res = await fetch(url);
     if (!res.ok) {
       const text = await res.text();
-      return toolError(res.status, text || res.statusText);
+      return toolError(res.status, withSecretHint(text || res.statusText, autoSigned));
     }
     const data = await res.json() as Record<string, unknown>;
     return success(data);
