@@ -7,7 +7,7 @@ const CDN_BASE = 'https://cdn.filestackcontent.com';
 // Official policy call enum per filestack-js schema. 'revoke' is a deprecated server-side
 // alias for 'remove' — omitted here so the plugin always emits the modern form.
 const VALID_CALLS = ['pick', 'read', 'stat', 'write', 'writeUrl', 'store', 'convert', 'remove', 'exif', 'runWorkflow'] as const;
-type PolicyCall = typeof VALID_CALLS[number];
+export type PolicyCall = typeof VALID_CALLS[number];
 
 export interface PolicyOptions {
   call: PolicyCall | PolicyCall[];

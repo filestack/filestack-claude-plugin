@@ -2,6 +2,7 @@ import nock from 'nock';
 import { mkdtemp, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { cleanEnv, decodePolicy } from '../helpers/policy';
 import { init } from 'filestack-js';
 import { filestackRetrieve, filestackDelete, filestackStoreUrl, filestackUpload } from '../../src/tools/files';
 
@@ -16,7 +17,7 @@ describe('file tools', () => {
   const originalEnv = process.env;
 
   beforeEach(() => {
-    process.env = { ...originalEnv, FILESTACK_API_KEY: TEST_KEY };
+    process.env = { ...cleanEnv(originalEnv), FILESTACK_API_KEY: TEST_KEY };
     nock.cleanAll();
   });
 
@@ -69,15 +70,27 @@ describe('file tools', () => {
   });
 
   describe('filestackDelete', () => {
-    it('returns ok on success', async () => {
+    it('delete auto-signs with remove', async () => {
+      process.env.FILESTACK_APP_SECRET = 'test-app-secret';
+      let query: Record<string, string> = {};
       nock('https://www.filestackapi.com')
         .delete(`/api/file/${TEST_HANDLE}`)
-        .query({ key: TEST_KEY })
+        .query((q) => { query = q as Record<string, string>; return true; })
         .reply(200, '');
 
       const result = await filestackDelete(TEST_HANDLE);
       expect(result.error).toBeNull();
       expect((result.result as { status: string })?.status).toBe('ok');
+      expect(query.key).toBe(TEST_KEY);
+      const policy = decodePolicy(query.policy);
+      expect(policy.call).toEqual(['remove']);
+      expect(policy.handle).toBe(TEST_HANDLE);
+      expect(query.signature).toMatch(/^[0-9a-f]{64}$/);
+    });
+
+    it('delete without secret returns secret_required', async () => {
+      const result = await filestackDelete(TEST_HANDLE);
+      expect(result.error?.code).toBe('secret_required');
     });
 
     it('appends policy and signature when provided', async () => {
@@ -93,10 +106,10 @@ describe('file tools', () => {
     it('returns error on 403', async () => {
       nock('https://www.filestackapi.com')
         .delete(`/api/file/${TEST_HANDLE}`)
-        .query({ key: TEST_KEY })
+        .query({ key: TEST_KEY, policy: 'mypolicy', signature: 'mysig' })
         .reply(403, 'Policy required');
 
-      const result = await filestackDelete(TEST_HANDLE);
+      const result = await filestackDelete(TEST_HANDLE, 'mypolicy', 'mysig');
       expect(result.result).toBeNull();
       expect(result.error?.code).toBe(403);
     });

@@ -1,7 +1,8 @@
 import fetch from 'node-fetch';
 import { stat } from 'fs/promises';
 import { getCredentials, hasApiKey } from '../auth';
-import { ToolResult, success, toolError, AUTH_ERROR } from '../types';
+import { ToolResult, success, toolError, AUTH_ERROR, secretRequiredError } from '../types';
+import { resolveSecurity } from '../security-context';
 
 // Public docs use www.filestackapi.com; api.filestackapi.com also works (same backend)
 const API_BASE = 'https://www.filestackapi.com/api';
@@ -105,9 +106,11 @@ export async function filestackDelete(
   if (err) return toolError('invalid_input', err);
   const { apiKey } = getCredentials();
 
-  let url = `${API_BASE}/file/${handle}?key=${apiKey}`;
-  if (policy) url += `&policy=${encodeURIComponent(policy)}`;
-  if (signature) url += `&signature=${encodeURIComponent(signature)}`;
+  // Delete always requires a policy with the remove call, even on apps without security.
+  const security = resolveSecurity({ policy, signature }, ['remove'], handle);
+  if (!security) return secretRequiredError('Deleting a file');
+  const url = `${API_BASE}/file/${handle}?key=${apiKey}` +
+    `&policy=${encodeURIComponent(security.policy)}&signature=${encodeURIComponent(security.signature)}`;
 
   try {
     const res = await fetch(url, { method: 'DELETE' });

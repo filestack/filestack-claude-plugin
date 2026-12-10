@@ -3,17 +3,19 @@ import { filestackAnalyze } from '../../src/tools/intelligence';
 import { filestackZipFiles } from '../../src/tools/archive';
 import { filestackScreenshotUrl } from '../../src/tools/capture';
 import { filestackRunWorkflow } from '../../src/tools/workflow';
+import { cleanEnv, decodePolicy, securityFromPath } from '../helpers/policy';
 import {
   filestackVerifyWebhookSignature,
   filestackSignWebhookPayload,
 } from '../../src/tools/webhook';
 
 const TEST_KEY = 'testApiKey123';
+const TEST_SECRET = 'test-app-secret';
 
 describe('intelligence: filestackAnalyze', () => {
   const originalEnv = process.env;
   beforeEach(() => {
-    process.env = { ...originalEnv, FILESTACK_API_KEY: TEST_KEY };
+    process.env = { ...cleanEnv(originalEnv), FILESTACK_API_KEY: TEST_KEY, FILESTACK_APP_SECRET: TEST_SECRET };
     nock.cleanAll();
   });
   afterEach(() => {
@@ -21,27 +23,28 @@ describe('intelligence: filestackAnalyze', () => {
     nock.cleanAll();
   });
 
-  it('runs the tags task against a handle', async () => {
+  it('analyze auto-signs with the app secret', async () => {
+    let path = '';
     nock('https://cdn.filestackcontent.com')
-      .get('/tags/abc123XYZ')
-      .reply(200, { tags: { auto: { cat: 99, animal: 95 } } });
+      .get(/\/security=policy:[^,]+,signature:[0-9a-f]{64}\/tags\/abc123XYZ$/)
+      .reply(200, function (uri) { path = uri; return { tags: { auto: { cat: 99 } } }; });
     const r = await filestackAnalyze('tags', 'abc123XYZ');
     expect(r.error).toBeNull();
-    expect((r.result as { tags: unknown }).tags).toBeDefined();
+    const policy = decodePolicy(securityFromPath(path)!.policy);
+    expect(policy.call).toEqual(['read', 'convert']);
+    expect(policy.handle).toBe('abc123XYZ');
   });
 
-  it('runs sfw and returns moderation JSON', async () => {
-    nock('https://cdn.filestackcontent.com')
-      .get('/sfw/abc123XYZ')
-      .reply(200, { sfw: true });
+  it('analyze without secret returns secret_required', async () => {
+    delete process.env.FILESTACK_APP_SECRET;
     const r = await filestackAnalyze('sfw', 'abc123XYZ');
-    expect(r.error).toBeNull();
-    expect((r.result as { sfw: boolean }).sfw).toBe(true);
+    expect(r.result).toBeNull();
+    expect(r.error?.code).toBe('secret_required');
   });
 
   it('runs doc_detection with coords:true,preprocess:true params', async () => {
     nock('https://cdn.filestackcontent.com')
-      .get('/doc_detection=coords:true,preprocess:true/abc123XYZ')
+      .get(/\/security=policy:[^,]+,signature:[0-9a-f]{64}\/doc_detection=coords:true,preprocess:true\/abc123XYZ$/)
       .reply(200, { detected: true, corners: [[0, 0], [100, 0], [100, 100], [0, 100]] });
     const r = await filestackAnalyze('doc_detection', 'abc123XYZ', { coords: true, preprocess: true });
     expect(r.error).toBeNull();
@@ -59,11 +62,21 @@ describe('intelligence: filestackAnalyze', () => {
     expect(r.error).toBeNull();
   });
 
-  it('rejects text_sentiment without a signed policy', async () => {
+  it('text_sentiment works with the secret (policy without handle)', async () => {
+    let path = '';
+    nock('https://cdn.filestackcontent.com')
+      .get(/\/security=policy:[^,]+,signature:[0-9a-f]{64}\/text_sentiment=text:%22great%20product%22$/)
+      .reply(200, function (uri) { path = uri; return { emotions: { Positive: 0.95 } }; });
+    const r = await filestackAnalyze('text_sentiment', 'great product');
+    expect(r.error).toBeNull();
+    expect(decodePolicy(securityFromPath(path)!.policy).handle).toBeUndefined();
+  });
+
+  it('text_sentiment without secret returns secret_required', async () => {
+    delete process.env.FILESTACK_APP_SECRET;
     const r = await filestackAnalyze('text_sentiment', 'great product', { language: 'en' });
     expect(r.result).toBeNull();
-    expect(r.error?.code).toBe('invalid_input');
-    expect(r.error?.message).toMatch(/signed policy/i);
+    expect(r.error?.code).toBe('secret_required');
   });
 
   it('rejects unknown task', async () => {
@@ -75,7 +88,7 @@ describe('intelligence: filestackAnalyze', () => {
 
 describe('archive: filestackZipFiles', () => {
   const originalEnv = process.env;
-  beforeEach(() => { process.env = { ...originalEnv, FILESTACK_API_KEY: TEST_KEY }; });
+  beforeEach(() => { process.env = { ...cleanEnv(originalEnv), FILESTACK_API_KEY: TEST_KEY }; });
   afterEach(() => { process.env = originalEnv; });
 
   it('builds a zip URL from a list of handles', () => {
@@ -107,7 +120,7 @@ describe('archive: filestackZipFiles', () => {
 
 describe('capture: filestackScreenshotUrl', () => {
   const originalEnv = process.env;
-  beforeEach(() => { process.env = { ...originalEnv, FILESTACK_API_KEY: TEST_KEY }; });
+  beforeEach(() => { process.env = { ...cleanEnv(originalEnv), FILESTACK_API_KEY: TEST_KEY }; });
   afterEach(() => { process.env = originalEnv; });
 
   it('builds a screenshot URL with default params', () => {
@@ -132,17 +145,28 @@ describe('capture: filestackScreenshotUrl', () => {
 describe('workflow: filestackRunWorkflow', () => {
   const originalEnv = process.env;
   beforeEach(() => {
-    process.env = { ...originalEnv, FILESTACK_API_KEY: TEST_KEY };
+    process.env = { ...cleanEnv(originalEnv), FILESTACK_API_KEY: TEST_KEY };
     nock.cleanAll();
   });
   afterEach(() => { process.env = originalEnv; nock.cleanAll(); });
 
-  it('runs a workflow with a handle (no security)', async () => {
+  it('run_workflow auto-signs with convert+runWorkflow', async () => {
+    process.env.FILESTACK_APP_SECRET = TEST_SECRET;
+    let path = '';
     nock('https://cdn.filestackcontent.com')
-      .get('/run_workflow=id:67d273c3-249c-4192-b228-9c3e1d003963/abc123XYZ')
-      .reply(200, { jobid: 'job-uuid', status: 'pending' });
+      .get(/\/security=policy:[^,]+,signature:[0-9a-f]{64}\/run_workflow=id:67d273c3-249c-4192-b228-9c3e1d003963\/abc123XYZ$/)
+      .reply(200, function (uri) { path = uri; return { jobid: 'job-uuid', status: 'pending' }; });
     const r = await filestackRunWorkflow('abc123XYZ', '67d273c3-249c-4192-b228-9c3e1d003963');
     expect(r.error).toBeNull();
+    const policy = decodePolicy(securityFromPath(path)!.policy);
+    expect(policy.call).toEqual(['convert', 'runWorkflow']);
+    expect(policy.handle).toBe('abc123XYZ');
+  });
+
+  it('run_workflow without secret returns secret_required', async () => {
+    delete process.env.FILESTACK_APP_SECRET;
+    const r = await filestackRunWorkflow('abc123XYZ', '67d273c3-249c-4192-b228-9c3e1d003963');
+    expect(r.error?.code).toBe('secret_required');
   });
 
   it('runs a workflow with security policy chained in path', async () => {

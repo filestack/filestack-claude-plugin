@@ -54,13 +54,13 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'filestack_delete',
-    description: 'Delete a stored file by handle (policy + signature required if app security is enabled)',
+    description: 'Delete a stored file by handle. Always requires a security policy: signed automatically when the app secret is configured, or pass policy + signature. (Policy calls: remove.)',
     inputSchema: {
       type: 'object',
       properties: {
         handle: { type: 'string' },
-        policy: { type: 'string', description: 'Base64-encoded security policy (if required)' },
-        signature: { type: 'string', description: 'HMAC-SHA256 hex signature (if required)' },
+        policy: { type: 'string', description: 'Optional explicit base64 policy (call: remove). Omit to sign automatically with the app secret.' },
+        signature: { type: 'string', description: 'Optional explicit HMAC-SHA256 hex signature for the policy.' },
       },
       required: ['handle'],
     },
@@ -170,7 +170,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'filestack_analyze',
-    description: 'Run a Filestack intelligence (AI/ML) task: tags, sfw, caption, ocr, copyright, image_sentiment, doc_detection, or text_sentiment. Returns task-specific JSON.',
+    description: 'Run a Filestack intelligence (AI/ML) task: tags, sfw, caption, ocr, copyright, image_sentiment, doc_detection, or text_sentiment. Returns task-specific JSON. Always requires a security policy: signed automatically when the app secret is configured, or pass policy + signature. (Policy calls: read, convert.) The app\'s plan must include the task, otherwise Filestack returns 403 "You don\'t have permission to perform this task".',
     inputSchema: {
       type: 'object',
       properties: {
@@ -185,7 +185,7 @@ const TOOLS: Tool[] = [
         },
         options: {
           type: 'object',
-          description: 'Task-specific options: doc_detection (coords, preprocess); text_sentiment (text, language)',
+          description: 'Task-specific options: doc_detection (coords, preprocess); text_sentiment (text, language). Optional explicit security: policy, signature.',
         },
       },
       required: ['task', 'handleOrText'],
@@ -268,7 +268,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'filestack_run_workflow',
-    description: 'Run a saved Filestack Workflow against a file handle or URL. Workflows are designed in dev.filestack.com -> Workflows and identified by UUID. Required policy calls: convert, runWorkflow.',
+    description: 'Run a saved Filestack Workflow against a file handle or URL. Workflows are designed in dev.filestack.com -> Workflows and identified by UUID. Always requires a security policy: signed automatically when the app secret is configured, or pass policy + signature. (Policy calls: convert, runWorkflow.)',
     inputSchema: {
       type: 'object',
       properties: {
@@ -276,7 +276,7 @@ const TOOLS: Tool[] = [
         workflowId: { type: 'string', description: 'Workflow UUID from dev.filestack.com -> Workflows' },
         options: {
           type: 'object',
-          description: 'For security-enabled apps: { policy, signature }. Policies must include both convert and runWorkflow calls.',
+          description: 'Optional explicit security: { policy, signature } with calls convert and runWorkflow. Omit to sign automatically with the app secret.',
         },
       },
       required: ['handleOrUrl', 'workflowId'],

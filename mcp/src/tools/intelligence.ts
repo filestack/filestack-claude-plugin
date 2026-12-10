@@ -1,6 +1,7 @@
 import fetch from 'node-fetch';
 import { getCredentials, hasApiKey } from '../auth';
-import { ToolResult, success, toolError, AUTH_ERROR } from '../types';
+import { ToolResult, success, toolError, AUTH_ERROR, secretRequiredError } from '../types';
+import { resolveSecurity, securitySegment } from '../security-context';
 
 const CDN_BASE = 'https://cdn.filestackcontent.com';
 
@@ -23,7 +24,8 @@ export interface AnalyzeOptions {
   // text_sentiment only
   text?: string;
   language?: string;
-  // security (text_sentiment REQUIRES this; other tasks need it if app security is enabled)
+  // Optional explicit security. Every intelligence task always requires a signed
+  // policy (calls: read, convert); without these the tool signs one with the app secret.
   policy?: string;
   signature?: string;
 }
@@ -32,9 +34,9 @@ export interface AnalyzeOptions {
  * Run a Filestack intelligence task against a file handle (or for text_sentiment, a text string).
  * All tasks resolve to CDN URLs and return JSON.
  *
- * Security note: when the app has security enabled, the caller must pre-generate
- * a signed URL via filestack_generate_signed_url and pass `handleOrUrl` as the
- * full signed URL — this tool composes the task segment in front of the handle.
+ * Security: intelligence tasks are always secured on Filestack's side, whatever the
+ * app's security setting, so every request carries a policy (calls: read, convert)
+ * signed with the app secret — or the explicit options.policy/options.signature.
  */
 export async function filestackAnalyze(
   task: string,
@@ -50,17 +52,14 @@ export async function filestackAnalyze(
     return toolError('invalid_input', task === 'text_sentiment' ? 'text is required' : 'handle is required');
   }
 
-  const securitySeg = options?.policy && options?.signature
-    ? `security=policy:${options.policy},signature:${options.signature}`
-    : null;
+  const isText = task === 'text_sentiment';
+  const security = resolveSecurity(options, ['read', 'convert'], isText ? undefined : handleOrText);
+  if (!security) return secretRequiredError(`The ${task} task`);
+  const securitySeg = securitySegment(security);
 
   let taskSeg: string;
   let pathSuffix: string;
-  if (task === 'text_sentiment') {
-    // text_sentiment REQUIRES security per docs
-    if (!securitySeg) {
-      return toolError('invalid_input', 'text_sentiment requires a signed policy. Pass options.policy and options.signature (use filestack_generate_signed_url with call: ["convert"]).');
-    }
+  if (isText) {
     const text = options?.text ?? handleOrText;
     const language = options?.language;
     const escaped = encodeURIComponent(text);
@@ -78,7 +77,7 @@ export async function filestackAnalyze(
     pathSuffix = `/${encodeURIComponent(handleOrText)}`;
   }
 
-  const segments = securitySeg ? `${securitySeg}/${taskSeg}` : taskSeg;
+  const segments = `${securitySeg}/${taskSeg}`;
   const url = `${CDN_BASE}/${segments}${pathSuffix}`;
 
   try {
