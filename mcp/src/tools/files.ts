@@ -2,7 +2,7 @@ import fetch from 'node-fetch';
 import { stat } from 'fs/promises';
 import { getCredentials, hasApiKey } from '../auth';
 import { ToolResult, success, toolError, AUTH_ERROR, secretRequiredError } from '../types';
-import { resolveSecurity } from '../security-context';
+import { resolveSecurity, SecurityInput } from '../security-context';
 
 // Public docs use www.filestackapi.com; api.filestackapi.com also works (same backend)
 const API_BASE = 'https://www.filestackapi.com/api';
@@ -27,7 +27,8 @@ export interface FileResult {
 
 export async function filestackUpload(
   filePath: string,
-  storeOptions?: Record<string, unknown>
+  storeOptions?: Record<string, unknown>,
+  sec?: SecurityInput
 ): Promise<ToolResult<FileResult>> {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
@@ -53,7 +54,9 @@ export async function filestackUpload(
     const client = init(apiKey as string);
     client.on('upload.error', (e: SdkUploadError) => { apiError = e; });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const res = await client.upload(filePath, {}, storeOptions as any);
+    const security = resolveSecurity(sec, ['pick', 'store']) ?? undefined;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const res = await client.upload(filePath, {}, storeOptions as any, undefined, security);
     return success({
       handle: res.handle,
       url: res.url,
@@ -75,7 +78,8 @@ interface SdkUploadError {
 }
 
 export async function filestackRetrieve(
-  handle: string
+  handle: string,
+  sec?: SecurityInput
 ): Promise<ToolResult<Record<string, unknown>>> {
   if (!hasApiKey()) return AUTH_ERROR;
   const err = validateHandle(handle);
@@ -83,7 +87,12 @@ export async function filestackRetrieve(
   const { apiKey } = getCredentials();
 
   try {
-    const res = await fetch(`${API_BASE}/file/${handle}/metadata?key=${apiKey}`);
+    // Signed when the app secret is configured; ignored by Filestack on apps without security.
+    const security = resolveSecurity(sec, ['read', 'stat'], handle);
+    const auth = security
+      ? `&policy=${encodeURIComponent(security.policy)}&signature=${encodeURIComponent(security.signature)}`
+      : '';
+    const res = await fetch(`${API_BASE}/file/${handle}/metadata?key=${apiKey}${auth}`);
     if (!res.ok) {
       const text = await res.text();
       return toolError(res.status, text || res.statusText);

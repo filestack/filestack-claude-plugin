@@ -176,7 +176,7 @@ describe('file tools', () => {
       const result = await filestackUpload(localFile, { path: '/x/' });
 
       expect(mockInit).toHaveBeenCalledWith(TEST_KEY);
-      expect(upload).toHaveBeenCalledWith(localFile, {}, { path: '/x/' });
+      expect(upload).toHaveBeenCalledWith(localFile, {}, { path: '/x/' }, undefined, undefined);
       expect(result.result).toEqual({
         handle: 'h1',
         url: 'https://cdn.filestackcontent.com/h1',
@@ -184,6 +184,19 @@ describe('file tools', () => {
         size: 5,
         type: 'text/plain',
       });
+    });
+
+    it('upload passes security to client.upload when the secret is set', async () => {
+      process.env.FILESTACK_APP_SECRET = 'test-app-secret';
+      const upload = jest.fn().mockResolvedValue({ handle: 'h1', url: 'u', filename: 'a.txt', size: 5, type: 'text/plain' });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      mockInit.mockReturnValue({ upload, on: jest.fn() } as any);
+
+      await filestackUpload(localFile);
+
+      const security = upload.mock.calls[0][4] as { policy: string; signature: string };
+      expect(decodePolicy(security.policy).call).toEqual(['pick', 'store']);
+      expect(security.signature).toMatch(/^[0-9a-f]{64}$/);
     });
 
     it('rejects a missing local path without calling the SDK', async () => {

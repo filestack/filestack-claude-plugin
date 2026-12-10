@@ -25,6 +25,17 @@ import { filestackVerifyWebhookSignature, filestackSignWebhookPayload } from './
 import { filestackCheckSetup } from './tools/setup';
 import { toolError } from './types';
 
+// Optional security arguments. API tools sign automatically when the app secret is
+// configured; URL builders sign only when asked (signed: true) so policies don't leak.
+const API_SECURITY_PROPS = {
+  policy: { type: 'string', description: 'Optional explicit base64 security policy. Omit to sign automatically when the app secret is configured (needed only if app security is enabled).' },
+  signature: { type: 'string', description: 'Optional explicit HMAC-SHA256 hex signature for the policy.' },
+};
+const URL_SECURITY_PROPS = {
+  ...API_SECURITY_PROPS,
+  signed: { type: 'boolean', description: 'Add a short-lived (1 hour) signed security segment to the URL using the app secret (calls: read, convert). Needed when app security is enabled. Default false.' },
+};
+
 const TOOLS: Tool[] = [
   {
     name: 'filestack_check_setup',
@@ -39,6 +50,7 @@ const TOOLS: Tool[] = [
       properties: {
         filePath: { type: 'string', description: 'Local file path or remote URL to upload' },
         storeOptions: { type: 'object', description: 'Optional storage options (location, path, container, access)' },
+        ...API_SECURITY_PROPS,
       },
       required: ['filePath'],
     },
@@ -48,7 +60,7 @@ const TOOLS: Tool[] = [
     description: 'Retrieve metadata for a Filestack file handle',
     inputSchema: {
       type: 'object',
-      properties: { handle: { type: 'string', description: 'Filestack file handle' } },
+      properties: { handle: { type: 'string', description: 'Filestack file handle' }, ...API_SECURITY_PROPS },
       required: ['handle'],
     },
   },
@@ -95,6 +107,7 @@ const TOOLS: Tool[] = [
             required: ['operation'],
           },
         },
+        ...URL_SECURITY_PROPS,
       },
       required: ['handleOrUrl', 'transforms'],
     },
@@ -108,6 +121,7 @@ const TOOLS: Tool[] = [
         handleOrUrl: { type: 'string' },
         transforms: { type: 'array', items: { type: 'object' } },
         storeOptions: { type: 'object' },
+        ...API_SECURITY_PROPS,
       },
       required: ['handleOrUrl', 'transforms'],
     },
@@ -207,6 +221,7 @@ const TOOLS: Tool[] = [
           type: 'object',
           description: 'Optional: page (PDF page to extract), density (DPI), quality, pageformat (a4/letter/etc.), pageorientation, secure',
         },
+        ...URL_SECURITY_PROPS,
       },
       required: ['handleOrUrl', 'format'],
     },
@@ -247,6 +262,7 @@ const TOOLS: Tool[] = [
           items: { type: 'string' },
           description: 'File handles to bundle (max 100)',
         },
+        ...URL_SECURITY_PROPS,
       },
       required: ['handles'],
     },
@@ -262,6 +278,7 @@ const TOOLS: Tool[] = [
           type: 'object',
           description: 'Optional: agent (desktop/mobile), mode (all/window), width, height, delay (ms), orientation (portrait/landscape), device (mobile profile)',
         },
+        ...URL_SECURITY_PROPS,
       },
       required: ['targetUrl'],
     },
@@ -321,6 +338,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }))
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
   const a = (args ?? {}) as Record<string, unknown>;
+  const sec = { policy: a.policy as string | undefined, signature: a.signature as string | undefined, signed: a.signed === true };
 
   let result: unknown;
 
@@ -330,10 +348,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         result = await filestackCheckSetup();
         break;
       case 'filestack_upload':
-        result = await filestackUpload(a.filePath as string, a.storeOptions as Record<string, unknown>);
+        result = await filestackUpload(a.filePath as string, a.storeOptions as Record<string, unknown>, sec);
         break;
       case 'filestack_retrieve':
-        result = await filestackRetrieve(a.handle as string);
+        result = await filestackRetrieve(a.handle as string, sec);
         break;
       case 'filestack_delete':
         result = await filestackDelete(a.handle as string, a.policy as string, a.signature as string);
@@ -342,10 +360,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         result = await filestackStoreUrl(a.sourceUrl as string, a.storeOptions as Record<string, unknown>);
         break;
       case 'filestack_transform_url':
-        result = filestackTransformUrl(a.handleOrUrl as string, a.transforms as Parameters<typeof filestackTransformUrl>[1]);
+        result = filestackTransformUrl(a.handleOrUrl as string, a.transforms as Parameters<typeof filestackTransformUrl>[1], sec);
         break;
       case 'filestack_transform_apply':
-        result = await filestackTransformApply(a.handleOrUrl as string, a.transforms as Parameters<typeof filestackTransformApply>[1], a.storeOptions as Record<string, unknown>);
+        result = await filestackTransformApply(a.handleOrUrl as string, a.transforms as Parameters<typeof filestackTransformApply>[1], a.storeOptions as Record<string, unknown>, sec);
         break;
       case 'filestack_list_transforms':
         result = filestackListTransforms();
@@ -371,6 +389,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           a.handleOrUrl as string,
           a.format as string,
           a.options as Parameters<typeof filestackConvertDocument>[2],
+          sec,
         );
         break;
       case 'filestack_convert_video':
@@ -384,12 +403,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         result = await filestackVideoStatus(a.uuid as string);
         break;
       case 'filestack_zip_files':
-        result = filestackZipFiles(a.handles as string[]);
+        result = filestackZipFiles(a.handles as string[], sec);
         break;
       case 'filestack_screenshot_url':
         result = filestackScreenshotUrl(
           a.targetUrl as string,
           a.options as Parameters<typeof filestackScreenshotUrl>[1],
+          sec,
         );
         break;
       case 'filestack_run_workflow':

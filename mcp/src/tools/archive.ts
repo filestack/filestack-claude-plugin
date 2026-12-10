@@ -1,5 +1,6 @@
 import { getCredentials, hasApiKey } from '../auth';
 import { ToolResult, success, toolError, AUTH_ERROR } from '../types';
+import { securitySegment, urlSecurity, SecurityInput } from '../security-context';
 
 const CDN_BASE = 'https://cdn.filestackcontent.com';
 
@@ -11,7 +12,7 @@ const HANDLE_RE = /^[a-zA-Z0-9_\-]+$/;
  *
  * URL form: cdn.filestackcontent.com/<APIKEY>/zip/[<h1>,<h2>,...]
  */
-export function filestackZipFiles(handles: string[]): ToolResult<{ url: string }> {
+export function filestackZipFiles(handles: string[], sec?: SecurityInput): ToolResult<{ url: string }> {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
 
@@ -28,7 +29,10 @@ export function filestackZipFiles(handles: string[]): ToolResult<{ url: string }
     }
   }
 
+  const { security, error } = urlSecurity(sec, ['read', 'convert']);
+  if (error) return error;
   const list = `[${handles.join(',')}]`;
-  const url = `${CDN_BASE}/${apiKey}/zip/${list}`;
+  const securityPart = security ? `${securitySegment(security)}/` : '';
+  const url = `${CDN_BASE}/${apiKey}/${securityPart}zip/${list}`;
   return success({ url });
 }

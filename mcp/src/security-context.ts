@@ -1,4 +1,5 @@
 import { hasAppSecret } from './auth';
+import { ToolError, secretRequiredError } from './types';
 import { filestackGeneratePolicy, filestackSignPolicy, PolicyCall } from './tools/security';
 
 export interface Security {
@@ -37,4 +38,30 @@ export function resolveSecurity(
 /** CDN/processing path segment: security=policy:<P>,signature:<S> */
 export function securitySegment(sec: Security): string {
   return `security=policy:${sec.policy},signature:${sec.signature}`;
+}
+
+/** Optional security arguments accepted by tools. `signed` applies to URL builders only. */
+export interface SecurityInput {
+  policy?: string;
+  signature?: string;
+  signed?: boolean;
+}
+
+/**
+ * Security for a URL that is handed to the user. Unlike API calls, URLs are only
+ * signed when asked (explicit pair, or signed: true), so policies don't leak by default.
+ */
+export function urlSecurity(
+  input: SecurityInput | undefined,
+  calls: PolicyCall[],
+  handle?: string
+): { security: Security | null; error: ToolError | null } {
+  if (input?.policy && input?.signature) {
+    return { security: { policy: input.policy, signature: input.signature }, error: null };
+  }
+  if (!input?.signed) return { security: null, error: null };
+  const security = resolveSecurity(undefined, calls, handle);
+  return security
+    ? { security, error: null }
+    : { security: null, error: secretRequiredError('Signing this URL') };
 }
