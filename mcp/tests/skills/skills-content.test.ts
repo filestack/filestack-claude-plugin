@@ -89,3 +89,70 @@ describe('filestack-error-diagnosis skill', () => {
     expect(section(md, '## HTTP Error Code Reference') + md).toContain('security required for tasks');
   });
 });
+
+describe('skills: no MCP calls in app code', () => {
+  it('no callTool( in any skill', () => {
+    for (const name of ['filestack-intelligence', 'filestack-workflow-design', 'filestack-webhook-setup', 'filestack-sdk-integration', 'filestack-security', 'filestack-error-diagnosis']) {
+      expect(skill(name)).not.toContain('callTool(');
+    }
+  });
+});
+
+describe('filestack-intelligence skill', () => {
+  const md = skill('filestack-intelligence');
+
+  it('uses the real result shapes', () => {
+    for (const token of ['emotions', 'licenses', 'coords', 'text_areas']) expect(md).toContain(token);
+    for (const wrong of ['corners', 'matches', 'blocks', 'result.sentiment']) expect(md).not.toContain(wrong);
+  });
+
+  it('says AI tasks always need the app secret', () => {
+    expect(md).toMatch(/always/i);
+    expect(md).not.toMatch(/for security-enabled apps/i);
+    expect(md).toContain('filestack-security');
+  });
+});
+
+describe('filestack-workflow-design skill', () => {
+  const md = skill('filestack-workflow-design');
+
+  it('uses jobid in the webhook payload', () => {
+    expect(md).toContain('"jobid"');
+    expect(md).not.toContain('"job":');
+  });
+
+  it('uses real video presets', () => {
+    expect(md).not.toMatch(/preset: [^)\n]*\bhls\b(?!\.)/);
+  });
+
+  it('does not call MCP tools from the receiver', () => {
+    expect(md).not.toMatch(/filestack_verify_webhook_signature` in your receiver/);
+  });
+
+  it('says workflows always need a signed policy', () => {
+    expect(md).not.toMatch(/for security-enabled apps/i);
+  });
+});
+
+describe('filestack-webhook-setup skill', () => {
+  const md = skill('filestack-webhook-setup');
+
+  it('verifies against the raw body Buffer', () => {
+    expect(md).not.toContain('rawBody');
+    expect(md).toContain('Buffer.concat');
+    expect(md).toContain('timingSafeEqual');
+  });
+
+  it('explains re-enabling an auto-disabled webhook', () => {
+    expect(md).toMatch(/save it again|re-save/i);
+    expect(md).toMatch(/turn(s|ed)? (the webhook )?off|disabled/i);
+  });
+
+  it('Go verifier takes the webhook secret, not the app secret', () => {
+    expect(md).not.toMatch(/appSecret/);
+  });
+
+  it('names no internal services', () => {
+    expect(md).not.toContain('filepicker-converse');
+  });
+});

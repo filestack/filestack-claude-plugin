@@ -14,7 +14,7 @@ description: >
 | Event | When it fires |
 | --- | --- |
 | `fp.upload` | File successfully uploaded and stored |
-| `fp.converse` | Image conversion (filepicker-converse) completed |
+| `fp.converse` | Image conversion completed |
 | `fp.delete` | File deleted |
 | `fp.overwrite` | File overwritten |
 | `fp.video_converse` | Video conversion completed |
@@ -66,36 +66,43 @@ Developer Portal when configuring the webhook — this is NOT the app secret). T
 - `FS-Signature` — HMAC-SHA256 hex digest
 - `FS-Timestamp` — Unix timestamp (string) used in signing
 
-**Node.js**
+**Node.js (Express)**
 
 ```typescript
-import { createHmac } from 'crypto';
-import type { Request, Response } from 'express';
+import express from 'express';
+import { createHmac, timingSafeEqual } from 'crypto';
 
-export function verifyFilestackSignature(req: Request): boolean {
-  const signature = req.headers['fs-signature'] as string;
-  const timestamp = req.headers['fs-timestamp'] as string;
-  if (!signature || !timestamp) return false;
+const app = express();
 
-  // Filestack signs "{timestamp}.{body}" — must match exactly
-  const signPayload = `${timestamp}.${req.rawBody}`;
-  const expected = createHmac('sha256', process.env.FILESTACK_WEBHOOK_SECRET!)
-    .update(signPayload)
-    .digest('hex');
-  return signature === expected;
+function processEvent(event: unknown): void {
+  // your logic: look up event.text.handle / event.text.jobid, update your database, …
 }
 
-export function webhookHandler(req: Request, res: Response): void {
-  // CRITICAL: Return 200 BEFORE processing — prevents duplicate delivery on timeout
-  if (!verifyFilestackSignature(req)) {
+// express.raw() keeps the exact bytes Filestack sent: the signature covers them.
+app.post('/filestack-webhook', express.raw({ type: 'application/json' }), (req, res) => {
+  const signature = req.get('FS-Signature') ?? '';
+  const timestamp = req.get('FS-Timestamp') ?? '';
+  if (!Buffer.isBuffer(req.body) || !signature || !timestamp) {
+    res.status(400).send('Bad request');
+    return;
+  }
+
+  // Filestack signs "{timestamp}.{raw body}" with the webhook's secret.
+  const expected = createHmac('sha256', process.env.FILESTACK_WEBHOOK_SECRET!)
+    .update(Buffer.concat([Buffer.from(`${timestamp}.`), req.body]))
+    .digest('hex');
+  const valid = signature.length === expected.length &&
+    timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
+  if (!valid) {
     res.status(401).send('Invalid signature');
     return;
   }
-  res.status(200).send('ok');
 
-  // Process asynchronously after responding
-  setImmediate(() => processEvent(req.body));
-}
+  // Acknowledge first, then process: slow handlers cause retries.
+  res.status(200).send('ok');
+  const event = JSON.parse(req.body.toString('utf8'));
+  setImmediate(() => processEvent(event));
+});
 ```
 
 **Python (Flask)**
@@ -136,10 +143,11 @@ import (
     "fmt"
 )
 
-func verifySignature(body []byte, timestamp, signature, appSecret string) bool {
+// webhookSecret is the per-webhook secret from the Developer Portal, NOT the app secret.
+func verifySignature(body []byte, timestamp, signature, webhookSecret string) bool {
     // Filestack signs "{timestamp}.{body}"
     signPayload := fmt.Sprintf("%s.%s", timestamp, string(body))
-    mac := hmac.New(sha256.New, []byte(appSecret))
+    mac := hmac.New(sha256.New, []byte(webhookSecret))
     mac.Write([]byte(signPayload))
     expected := hex.EncodeToString(mac.Sum(nil))
     return hmac.Equal([]byte(expected), []byte(signature))
@@ -155,11 +163,12 @@ Filestack retries — leading to duplicate processing. Always acknowledge (200/2
 **Handlers must be idempotent.**
 Filestack retries failed deliveries up to 5 times with backoffs `[10s, 60s, 5min, 15min, 1hr]` (per the production webhook consumer's `RESEND_TIMEOUTS`). Note: the public docs sometimes quote a different cadence (3 attempts at 5min/30min/12hr) — the production schedule is the one above. Success codes are 200, 201, 204. Use the `id` field from the payload as an idempotency key.
 
-**Use raw body for signature verification.**
-JSON parsers may reformat the body, invalidating the signature. Capture the raw bytes
-before parsing:
+**Use the raw body for signature verification.**
+JSON parsers may reformat the body, invalidating the signature. Verify against the exact bytes
+(`express.raw()` in Express, `request.get_data()` in Flask), then parse.
 
-```js
-// Express: use express.raw() for the webhook route
-app.post('/filestack-webhook', express.raw({ type: 'application/json' }), webhookHandler);
-```
+**A failing receiver gets the webhook turned off.**
+When nearly all deliveries to a webhook fail for about an hour (for example a receiver that answers
+401 because of a signature bug), Filestack disables the webhook automatically. After fixing the
+receiver, open the webhook in the Developer Portal and save it again to turn it back on; deliveries
+resume only after that.

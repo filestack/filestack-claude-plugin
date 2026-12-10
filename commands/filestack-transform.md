@@ -42,6 +42,11 @@ https://cdn.filestackcontent.com/<operation1>=<param1>:<val1>,<param2>:<val2>/<o
 | convert to jpg quality 85 | `output=format:jpg,quality:85` |
 | blur (amount 5) | `blur=amount:5` |
 | sharpen | `sharpen=amount:3` |
+| remove metadata (EXIF, GPS location) | `output=strip:true` |
+
+Arrays use brackets (`crop=dim:[50,50,200,200]`), and a value containing `/` or `,` goes in double
+quotes (`store=path:"/uploads/"`). If the app has security turned on, the URL also needs a security
+segment: build it with the `filestack_transform_url` tool and `signed: true`.
 
 ## Examples
 
