@@ -17,7 +17,7 @@ import {
 } from './tools/security';
 import { filestackAnalyze } from './tools/intelligence';
 import { filestackConvertDocument } from './tools/document';
-import { filestackConvertVideo, filestackVideoStatus } from './tools/video';
+import { filestackConvertVideo, filestackVideoStatus, VIDEO_PRESETS, VIDEO_OPTIONS } from './tools/video';
 import { filestackZipFiles } from './tools/archive';
 import { filestackScreenshotUrl } from './tools/capture';
 import { filestackRunWorkflow } from './tools/workflow';
@@ -229,27 +229,36 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'filestack_convert_video',
-    description: 'Submit a video transcode job (async, Telestream-backed). Returns a UUID and status_url. Use filestack_video_status to poll, or configure a webhook for the fp.video_converse event.',
+    description: 'Submit a video transcode job (async). Returns a UUID and status_url. Poll with filestack_video_status (pass the same handleOrUrl), or configure a webhook for the fp.video_converse event.',
     inputSchema: {
       type: 'object',
       properties: {
         handleOrUrl: { type: 'string' },
-        preset: { type: 'string', description: 'Output preset: h264, hls, dash, mp3, mp4, m4a, webm, etc.' },
+        preset: {
+          type: 'string',
+          enum: [...VIDEO_PRESETS],
+          description: 'Output preset. Common: h264, mp4, webm, mp3, m4a. Streaming: hls.variant, hls.variant.playlist, dash.variant, dash.variant.playlist (streaming needs custom S3 storage on the app).',
+        },
         options: {
           type: 'object',
-          description: 'Optional encoding params: width, height, fps, video_bitrate, audio_bitrate, force, clip_offset, clip_length, email, watermark_url, etc.',
+          description: `Optional video_convert params: ${VIDEO_OPTIONS.join(', ')}. Storage: location (s3/gcs/azure/dropbox/rackspace), path, container, access, filename.`,
         },
+        ...API_SECURITY_PROPS,
       },
       required: ['handleOrUrl', 'preset'],
     },
   },
   {
     name: 'filestack_video_status',
-    description: 'Poll the status of a previously submitted video conversion job by UUID.',
+    description: 'Poll the status of a video conversion job. Needs the UUID and the same file handle or URL the job was submitted for.',
     inputSchema: {
       type: 'object',
-      properties: { uuid: { type: 'string', description: 'UUID returned by filestack_convert_video' } },
-      required: ['uuid'],
+      properties: {
+        uuid: { type: 'string', description: 'UUID returned by filestack_convert_video' },
+        handleOrUrl: { type: 'string', description: 'The file handle or URL the conversion was submitted for' },
+        ...API_SECURITY_PROPS,
+      },
+      required: ['uuid', 'handleOrUrl'],
     },
   },
   {
@@ -398,10 +407,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           a.handleOrUrl as string,
           a.preset as string,
           a.options as Parameters<typeof filestackConvertVideo>[2],
+          sec,
         );
         break;
       case 'filestack_video_status':
-        result = await filestackVideoStatus(a.uuid as string);
+        result = await filestackVideoStatus(a.uuid as string, a.handleOrUrl as string, sec);
         break;
       case 'filestack_zip_files':
         result = filestackZipFiles(a.handles as string[], sec);
