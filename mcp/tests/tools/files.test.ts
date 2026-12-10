@@ -4,7 +4,6 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { init } from 'filestack-js';
 import { filestackRetrieve, filestackDelete, filestackStoreUrl, filestackUpload } from '../../src/tools/files';
-import { PLACEHOLDER_API_KEY } from '../../src/auth';
 
 jest.mock('filestack-js', () => ({ init: jest.fn() }));
 
@@ -39,17 +38,11 @@ describe('file tools', () => {
       expect(result.result).toMatchObject(metadata);
     });
 
-    it('falls back to placeholder key when FILESTACK_API_KEY is not set', async () => {
+    it('returns onboarding error when no key is configured', async () => {
       delete process.env.FILESTACK_API_KEY;
-      const metadata = { filename: 'test.jpg', size: 512, type: 'image/jpeg' };
-      nock('https://www.filestackapi.com')
-        .get(`/api/file/${TEST_HANDLE}/metadata`)
-        .query({ key: PLACEHOLDER_API_KEY })
-        .reply(200, metadata);
-
       const result = await filestackRetrieve(TEST_HANDLE);
-      expect(result.error).toBeNull();
-      expect(result.result).toMatchObject(metadata);
+      expect(result.error?.code).toBe('auth_required');
+      expect(result.error?.message).toContain('https://dev.filestack.com/signup/free/');
     });
 
     it('returns error on 404', async () => {
@@ -122,17 +115,10 @@ describe('file tools', () => {
       expect((result.result as { handle: string })?.handle).toBe('newHandle');
     });
 
-    it('falls back to placeholder key when FILESTACK_API_KEY is not set', async () => {
+    it('returns onboarding error when no key is configured', async () => {
       delete process.env.FILESTACK_API_KEY;
-      const fileResult = { handle: 'placeholderHandle', url: 'https://cdn.filestackcontent.com/placeholderHandle', filename: 'image.jpg' };
-      nock('https://www.filestackapi.com')
-        .post('/api/store/S3')
-        .query({ key: PLACEHOLDER_API_KEY })
-        .reply(200, fileResult);
-
       const result = await filestackStoreUrl('https://example.com/image.jpg');
-      expect(result.error).toBeNull();
-      expect((result.result as { handle: string })?.handle).toBe('placeholderHandle');
+      expect(result.error?.code).toBe('auth_required');
     });
   });
 

@@ -1,69 +1,57 @@
-import { getCredentials, hasApiKey, hasAppSecret, isPlaceholderKey, PLACEHOLDER_API_KEY } from '../src/auth';
+import { getCredentials, hasApiKey, hasAppSecret } from '../src/auth';
+
+const CONFIG_VARS = [
+  'FILESTACK_API_KEY',
+  'FILESTACK_APP_SECRET',
+  'FILESTACK_USER_CONFIG_API_KEY',
+  'FILESTACK_USER_CONFIG_APP_SECRET',
+];
 
 describe('auth', () => {
   const originalEnv = process.env;
 
   beforeEach(() => {
     process.env = { ...originalEnv };
-    delete process.env.FILESTACK_API_KEY;
-    delete process.env.FILESTACK_APP_SECRET;
+    for (const v of CONFIG_VARS) delete process.env[v];
   });
 
   afterEach(() => {
     process.env = originalEnv;
   });
 
-  describe('hasApiKey', () => {
-    it('returns true even when FILESTACK_API_KEY is not set (placeholder fallback)', () => {
-      expect(hasApiKey()).toBe(true);
-    });
-
-    it('returns true when FILESTACK_API_KEY is set', () => {
-      process.env.FILESTACK_API_KEY = 'test_key';
-      expect(hasApiKey()).toBe(true);
-    });
+  it('no hardcoded fallback key', () => {
+    expect(hasApiKey()).toBe(false);
+    expect(getCredentials()).toEqual({ apiKey: null, appSecret: null });
   });
 
-  describe('hasAppSecret', () => {
-    it('returns false when FILESTACK_APP_SECRET is not set', () => {
-      expect(hasAppSecret()).toBe(false);
-    });
-
-    it('returns true when FILESTACK_APP_SECRET is set', () => {
-      process.env.FILESTACK_APP_SECRET = 'test_secret';
-      expect(hasAppSecret()).toBe(true);
-    });
+  it('uses FILESTACK_API_KEY / FILESTACK_APP_SECRET from the environment', () => {
+    process.env.FILESTACK_API_KEY = 'AKenv';
+    process.env.FILESTACK_APP_SECRET = 'secret-env';
+    expect(hasApiKey()).toBe(true);
+    expect(hasAppSecret()).toBe(true);
+    expect(getCredentials()).toEqual({ apiKey: 'AKenv', appSecret: 'secret-env' });
   });
 
-  describe('isPlaceholderKey', () => {
-    it('returns true when FILESTACK_API_KEY is not set', () => {
-      expect(isPlaceholderKey()).toBe(true);
-    });
-
-    it('returns true when FILESTACK_API_KEY equals the placeholder', () => {
-      process.env.FILESTACK_API_KEY = PLACEHOLDER_API_KEY;
-      expect(isPlaceholderKey()).toBe(true);
-    });
-
-    it('returns false when FILESTACK_API_KEY is a real key', () => {
-      process.env.FILESTACK_API_KEY = 'real_key';
-      expect(isPlaceholderKey()).toBe(false);
-    });
+  it('prefers the userConfig key over FILESTACK_API_KEY', () => {
+    process.env.FILESTACK_API_KEY = 'AKenv';
+    process.env.FILESTACK_USER_CONFIG_API_KEY = 'AKconfig';
+    process.env.FILESTACK_USER_CONFIG_APP_SECRET = 'secret-config';
+    expect(getCredentials()).toEqual({ apiKey: 'AKconfig', appSecret: 'secret-config' });
   });
 
-  describe('getCredentials', () => {
-    it('returns placeholder apiKey and null appSecret when env vars not set', () => {
-      const creds = getCredentials();
-      expect(creds.apiKey).toBe(PLACEHOLDER_API_KEY);
-      expect(creds.appSecret).toBeNull();
-    });
+  it('treats an unexpanded user_config placeholder as unset', () => {
+    process.env.FILESTACK_USER_CONFIG_API_KEY = '${user_config.filestack_api_key}';
+    process.env.FILESTACK_USER_CONFIG_APP_SECRET = '${user_config.filestack_app_secret}';
+    expect(hasApiKey()).toBe(false);
+    expect(hasAppSecret()).toBe(false);
 
-    it('returns correct values when env vars are set', () => {
-      process.env.FILESTACK_API_KEY = 'AKfoo';
-      process.env.FILESTACK_APP_SECRET = 'secret';
-      const creds = getCredentials();
-      expect(creds.apiKey).toBe('AKfoo');
-      expect(creds.appSecret).toBe('secret');
-    });
+    process.env.FILESTACK_API_KEY = 'AKenv';
+    expect(getCredentials().apiKey).toBe('AKenv');
+  });
+
+  it('treats empty values as unset', () => {
+    process.env.FILESTACK_USER_CONFIG_API_KEY = '';
+    process.env.FILESTACK_API_KEY = '';
+    expect(hasApiKey()).toBe(false);
   });
 });

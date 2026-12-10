@@ -22,10 +22,15 @@ import { filestackZipFiles } from './tools/archive';
 import { filestackScreenshotUrl } from './tools/capture';
 import { filestackRunWorkflow } from './tools/workflow';
 import { filestackVerifyWebhookSignature, filestackSignWebhookPayload } from './tools/webhook';
-import { toolError, PLACEHOLDER_WARNING } from './types';
-import { isPlaceholderKey } from './auth';
+import { filestackCheckSetup } from './tools/setup';
+import { toolError } from './types';
 
 const TOOLS: Tool[] = [
+  {
+    name: 'filestack_check_setup',
+    description: 'Check the Filestack setup: is an API key configured, is it valid, is the app blocked, and is an app secret configured. Run this first, and whenever calls fail with 403/404/429.',
+    inputSchema: { type: 'object', properties: {} },
+  },
   {
     name: 'filestack_upload',
     description: 'Upload a local file or remote URL to Filestack and return a file handle',
@@ -321,6 +326,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   try {
     switch (name) {
+      case 'filestack_check_setup':
+        result = await filestackCheckSetup();
+        break;
       case 'filestack_upload':
         result = await filestackUpload(a.filePath as string, a.storeOptions as Record<string, unknown>);
         break;
@@ -414,13 +422,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     result = toolError('internal', e.message ?? 'Unexpected error');
   }
 
-  const content: Array<{ type: 'text'; text: string }> = [];
-
-  if (isPlaceholderKey()) {
-    content.push({ type: 'text', text: PLACEHOLDER_WARNING });
-  }
-
-  content.push({ type: 'text', text: JSON.stringify(result) });
+  const content: Array<{ type: 'text'; text: string }> = [
+    { type: 'text', text: JSON.stringify(result) },
+  ];
 
   return { content };
 });

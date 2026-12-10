@@ -1,6 +1,6 @@
 import { createHmac } from 'crypto';
-import { hasApiKey, hasAppSecret, getCredentials } from '../auth';
-import { ToolResult, success, toolError, AUTH_ERROR, SECRET_ERROR } from '../types';
+import { hasAppSecret, getCredentials } from '../auth';
+import { ToolResult, success, toolError, SECRET_ERROR } from '../types';
 
 const CDN_BASE = 'https://cdn.filestackcontent.com';
 
@@ -80,7 +80,7 @@ export function filestackGenerateSignedUrl(
   handle: string,
   options: PolicyOptions
 ): ToolResult<SignedUrlResult> {
-  if (!hasApiKey()) return AUTH_ERROR;
+  // Signed handle URLs don't carry the API key, so only the secret is needed.
   if (!hasAppSecret()) return SECRET_ERROR;
 
   const policyResult = filestackGeneratePolicy(options);

@@ -49,7 +49,7 @@ export async function filestackUpload(
   let apiError: SdkUploadError | undefined;
   try {
     const { init } = await import('filestack-js');
-    const client = init(apiKey);
+    const client = init(apiKey as string);
     client.on('upload.error', (e: SdkUploadError) => { apiError = e; });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res = await client.upload(filePath, {}, storeOptions as any);

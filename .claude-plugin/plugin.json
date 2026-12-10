@@ -1,6 +1,6 @@
 {
   "name": "filestack",
-  "description": "Official Filestack plugin — upload files, build transformations, and generate security policies directly from Claude Code.",
+  "description": "Official Filestack plugin \u2014 upload files, build transformations, and generate security policies directly from Claude Code.",
   "version": "1.4.0",
   "author": {
     "name": "Filestack",
@@ -9,5 +9,28 @@
   "homepage": "https://www.filestack.com/docs",
   "repository": "https://github.com/filestack/filestack-claude-plugin",
   "license": "MIT",
-  "keywords": ["filestack", "file-upload", "cdn", "image-transformation", "storage", "security", "mcp"]
+  "keywords": [
+    "filestack",
+    "file-upload",
+    "cdn",
+    "image-transformation",
+    "storage",
+    "security",
+    "mcp"
+  ],
+  "userConfig": {
+    "filestack_api_key": {
+      "type": "string",
+      "title": "Filestack API key",
+      "description": "From the Filestack Developer Portal (dev.filestack.com \u2192 your app). No account yet? Sign up free at https://dev.filestack.com/signup/free/",
+      "required": true
+    },
+    "filestack_app_secret": {
+      "type": "string",
+      "title": "Filestack app secret (optional)",
+      "description": "Developer Portal \u2192 Security \u2192 App Secret. Needed for AI analysis, workflows, deleting files and security-enabled apps. Stored securely; you can add it later.",
+      "required": false,
+      "sensitive": true
+    }
+  }
 }
