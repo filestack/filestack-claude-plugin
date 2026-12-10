@@ -9653,12 +9653,12 @@ var require_lib2 = __commonJS({
       const dest = new URL$1(destination).protocol;
       return orig === dest;
     };
-    function fetch6(url2, opts) {
-      if (!fetch6.Promise) {
+    function fetch7(url2, opts) {
+      if (!fetch7.Promise) {
         throw new Error("native promise missing, set fetch.Promise to your favorite alternative");
       }
-      Body.Promise = fetch6.Promise;
-      return new fetch6.Promise(function(resolve, reject) {
+      Body.Promise = fetch7.Promise;
+      return new fetch7.Promise(function(resolve, reject) {
         const request = new Request2(url2, opts);
         const options = getNodeRequestOptions(request);
         const send = (options.protocol === "https:" ? https : http).request;
@@ -9729,7 +9729,7 @@ var require_lib2 = __commonJS({
         req.on("response", function(res) {
           clearTimeout(reqTimeout);
           const headers = createHeadersLenient(res.headers);
-          if (fetch6.isRedirect(res.statusCode)) {
+          if (fetch7.isRedirect(res.statusCode)) {
             const location = headers.get("Location");
             let locationURL = null;
             try {
@@ -9791,7 +9791,7 @@ var require_lib2 = __commonJS({
                   requestOpts.body = void 0;
                   requestOpts.headers.delete("content-length");
                 }
-                resolve(fetch6(new Request2(locationURL, requestOpts)));
+                resolve(fetch7(new Request2(locationURL, requestOpts)));
                 finalize2();
                 return;
             }
@@ -9883,11 +9883,11 @@ var require_lib2 = __commonJS({
         stream.end();
       }
     }
-    fetch6.isRedirect = function(code) {
+    fetch7.isRedirect = function(code) {
       return code === 301 || code === 302 || code === 303 || code === 307 || code === 308;
     };
-    fetch6.Promise = global.Promise;
-    module2.exports = exports2 = fetch6;
+    fetch7.Promise = global.Promise;
+    module2.exports = exports2 = fetch7;
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.default = exports2;
     exports2.Headers = Headers2;
@@ -25028,7 +25028,7 @@ var require_cjs = __commonJS({
     var exportsDefault = require_exports_default();
     var browserAggregator = require_browser_aggregator();
     var metricSummary = require_metric_summary();
-    var fetch6 = require_fetch();
+    var fetch7 = require_fetch();
     var trpc = require_trpc();
     var feedback = require_feedback();
     var getCurrentHubShim = require_getCurrentHubShim();
@@ -25224,8 +25224,8 @@ var require_cjs = __commonJS({
     exports2.metricsDefault = exportsDefault.metricsDefault;
     exports2.BrowserMetricsAggregator = browserAggregator.BrowserMetricsAggregator;
     exports2.getMetricSummaryJsonForSpan = metricSummary.getMetricSummaryJsonForSpan;
-    exports2.addTracingHeadersToFetchRequest = fetch6.addTracingHeadersToFetchRequest;
-    exports2.instrumentFetchRequest = fetch6.instrumentFetchRequest;
+    exports2.addTracingHeadersToFetchRequest = fetch7.addTracingHeadersToFetchRequest;
+    exports2.instrumentFetchRequest = fetch7.instrumentFetchRequest;
     exports2.trpcMiddleware = trpc.trpcMiddleware;
     exports2.captureFeedback = feedback.captureFeedback;
     exports2.getCurrentHub = getCurrentHubShim.getCurrentHub;
@@ -27530,14 +27530,14 @@ var require_getNativeImplementation = __commonJS({
     function clearCachedImplementation(name) {
       cachedImplementations[name] = void 0;
     }
-    function fetch6(...rest) {
+    function fetch7(...rest) {
       return getNativeImplementation("fetch")(...rest);
     }
     function setTimeout2(...rest) {
       return getNativeImplementation("setTimeout")(...rest);
     }
     exports2.clearCachedImplementation = clearCachedImplementation;
-    exports2.fetch = fetch6;
+    exports2.fetch = fetch7;
     exports2.getNativeImplementation = getNativeImplementation;
     exports2.setTimeout = setTimeout2;
   }
@@ -28678,7 +28678,7 @@ var require_sdk2 = __commonJS({
     var httpcontext = require_httpcontext();
     var linkederrors = require_linkederrors2();
     var stackParsers = require_stack_parsers();
-    var fetch6 = require_fetch3();
+    var fetch7 = require_fetch3();
     function getDefaultIntegrations(options) {
       const integrations = [
         core.inboundFiltersIntegration(),
@@ -28742,7 +28742,7 @@ var require_sdk2 = __commonJS({
         ...options,
         stackParser: core.stackParserFromStackParserOptions(options.stackParser || stackParsers.defaultStackParser),
         integrations: core.getIntegrationsToSetup(options),
-        transport: options.transport || fetch6.makeFetchTransport
+        transport: options.transport || fetch7.makeFetchTransport
       };
       return core.initAndBind(client.BrowserClient, clientOptions);
     }
@@ -40609,7 +40609,7 @@ var require_offline2 = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     var core = require_cjs();
     var helpers = require_helpers2();
-    var fetch6 = require_fetch3();
+    var fetch7 = require_fetch3();
     function promisifyRequest(request) {
       return new Promise((resolve, reject) => {
         request.oncomplete = request.onsuccess = () => resolve(request.result);
@@ -40705,7 +40705,7 @@ var require_offline2 = __commonJS({
         return transport;
       };
     }
-    function makeBrowserOfflineTransport(createTransport = fetch6.makeFetchTransport) {
+    function makeBrowserOfflineTransport(createTransport = fetch7.makeFetchTransport) {
       return makeIndexedDbOfflineTransport(core.makeOfflineTransport(createTransport));
     }
     exports2.createStore = createStore;
@@ -41500,7 +41500,7 @@ var require_cjs6 = __commonJS({
     var core = require_cjs();
     var helpers = require_helpers2();
     var client = require_client();
-    var fetch6 = require_fetch3();
+    var fetch7 = require_fetch3();
     var stackParsers = require_stack_parsers();
     var eventbuilder = require_eventbuilder2();
     var userfeedback = require_userfeedback();
@@ -41600,7 +41600,7 @@ var require_cjs6 = __commonJS({
     exports2.zodErrorsIntegration = core.zodErrorsIntegration;
     exports2.WINDOW = helpers.WINDOW;
     exports2.BrowserClient = client.BrowserClient;
-    exports2.makeFetchTransport = fetch6.makeFetchTransport;
+    exports2.makeFetchTransport = fetch7.makeFetchTransport;
     exports2.chromeStackLineParser = stackParsers.chromeStackLineParser;
     exports2.defaultStackLineParsers = stackParsers.defaultStackLineParsers;
     exports2.defaultStackParser = stackParsers.defaultStackParser;
@@ -68456,22 +68456,23 @@ var import_node_fetch = __toESM(require_lib2());
 var import_promises = require("fs/promises");
 
 // src/auth.ts
-var PLACEHOLDER_API_KEY = "APQLlwqrRScGxhw78gs9Wz";
+var SIGNUP_URL = "https://dev.filestack.com/signup/free/";
+var CONFIGURE_COMMAND = "/plugin configure filestack-claude-plugin@filestack-plugin";
+function configured(value) {
+  if (!value || value.startsWith("${")) return null;
+  return value;
+}
 function getCredentials() {
   return {
-    apiKey: process.env.FILESTACK_API_KEY || PLACEHOLDER_API_KEY,
-    appSecret: process.env.FILESTACK_APP_SECRET ?? null
+    apiKey: configured(process.env.FILESTACK_USER_CONFIG_API_KEY) ?? configured(process.env.FILESTACK_API_KEY),
+    appSecret: configured(process.env.FILESTACK_USER_CONFIG_APP_SECRET) ?? configured(process.env.FILESTACK_APP_SECRET)
   };
 }
 function hasApiKey() {
-  return Boolean(process.env.FILESTACK_API_KEY || PLACEHOLDER_API_KEY);
-}
-function isPlaceholderKey() {
-  const key = process.env.FILESTACK_API_KEY;
-  return !key || key === PLACEHOLDER_API_KEY;
+  return getCredentials().apiKey !== null;
 }
 function hasAppSecret() {
-  return Boolean(process.env.FILESTACK_APP_SECRET);
+  return getCredentials().appSecret !== null;
 }
 
 // src/types.ts
@@ -68481,19 +68482,105 @@ function success2(data) {
 function toolError(code, message) {
   return { result: null, error: { code, message } };
 }
+var HOW_TO_CONFIGURE = `In Claude Code run ${CONFIGURE_COMMAND} and paste the value (or set it under "env" in ~/.claude/settings.json), then restart Claude Code.`;
 var AUTH_ERROR = toolError(
   "auth_required",
-  "FILESTACK_API_KEY is not set. Add it to your environment: export FILESTACK_API_KEY=your_key"
+  `No Filestack API key is configured. 1) Get a free key at ${SIGNUP_URL} (Developer Portal \u2192 your app \u2192 API Key). 2) ${HOW_TO_CONFIGURE}`
 );
 var SECRET_ERROR = toolError(
   "auth_required",
-  "FILESTACK_APP_SECRET is not set. Add it to your environment: export FILESTACK_APP_SECRET=your_secret"
+  "No Filestack app secret is configured. Find it in the Developer Portal \u2192 Security \u2192 App Secret. " + HOW_TO_CONFIGURE
 );
-var PLACEHOLDER_WARNING = "\u26A0\uFE0F  WARNING: You are using a placeholder API key (APQLlwqrRScGxhw78gs9Wz). This key has limited functionality and is for demo purposes only. To use the full Filestack platform, sign up for your own API key at: https://dev.filestack.com/signup/free/ Then set it with: export FILESTACK_API_KEY=your_api_key";
+function secretRequiredError(operation) {
+  return toolError(
+    "secret_required",
+    `${operation} always requires a security policy signed with your app secret. Find the secret in the Developer Portal \u2192 Security \u2192 App Secret. ` + HOW_TO_CONFIGURE + " (Or pass an explicit policy and signature.)"
+  );
+}
+
+// src/tools/security.ts
+var import_crypto = require("crypto");
+var CDN_BASE = "https://cdn.filestackcontent.com";
+var VALID_CALLS = ["pick", "read", "stat", "write", "writeUrl", "store", "convert", "remove", "exif", "runWorkflow"];
+function buildPolicyObject(options) {
+  const calls = Array.isArray(options.call) ? options.call : [options.call];
+  const policy = {
+    expiry: options.expiry,
+    call: calls
+  };
+  if (options.handle) policy.handle = options.handle;
+  if (options.url) policy.url = options.url;
+  if (options.path) policy.path = options.path;
+  if (options.container) policy.container = options.container;
+  if (options.minSize !== void 0) policy.minSize = options.minSize;
+  if (options.maxSize !== void 0) policy.maxSize = options.maxSize;
+  return policy;
+}
+function filestackGeneratePolicy(options) {
+  const calls = Array.isArray(options.call) ? options.call : [options.call];
+  const invalidCalls = calls.filter((c) => !VALID_CALLS.includes(c));
+  if (invalidCalls.length > 0) {
+    return toolError("invalid_input", `Invalid call values: ${invalidCalls.join(", ")}. Valid values: ${VALID_CALLS.join(", ")}`);
+  }
+  if (!options.expiry || options.expiry < Date.now() / 1e3) {
+    return toolError("invalid_input", "expiry must be a future unix timestamp (seconds)");
+  }
+  const policyObj = buildPolicyObject(options);
+  const policyJson = JSON.stringify(policyObj, Object.keys(policyObj).sort());
+  const policyB64 = Buffer.from(policyJson).toString("base64").replace(/\+/g, "-").replace(/\//g, "_");
+  return success2(policyB64);
+}
+function filestackSignPolicy(policyB64) {
+  if (!hasAppSecret()) return SECRET_ERROR;
+  const { appSecret } = getCredentials();
+  const signature = (0, import_crypto.createHmac)("sha256", appSecret).update(policyB64).digest("hex");
+  return success2(signature);
+}
+function filestackGenerateSignedUrl(handle, options) {
+  if (!hasAppSecret()) return SECRET_ERROR;
+  const policyResult = filestackGeneratePolicy(options);
+  if (policyResult.result === null) return policyResult;
+  const sigResult = filestackSignPolicy(policyResult.result);
+  if (sigResult.result === null) return sigResult;
+  const signedUrl = `${CDN_BASE}/security=policy:${policyResult.result},signature:${sigResult.result}/${handle}`;
+  return success2({
+    policy: policyResult.result,
+    signature: sigResult.result,
+    signedUrl
+  });
+}
+
+// src/security-context.ts
+var AUTO_POLICY_TTL_SECONDS = 3600;
+function resolveSecurity(explicit, calls, handle) {
+  if (explicit?.policy && explicit?.signature) {
+    return { policy: explicit.policy, signature: explicit.signature };
+  }
+  if (!hasAppSecret()) return null;
+  const policy = filestackGeneratePolicy({
+    call: calls,
+    expiry: Math.floor(Date.now() / 1e3) + AUTO_POLICY_TTL_SECONDS,
+    ...handle ? { handle } : {}
+  });
+  if (policy.result === null) return null;
+  const signature = filestackSignPolicy(policy.result);
+  if (signature.result === null) return null;
+  return { policy: policy.result, signature: signature.result };
+}
+function securitySegment(sec) {
+  return `security=policy:${sec.policy},signature:${sec.signature}`;
+}
+function urlSecurity(input, calls, handle) {
+  if (input?.policy && input?.signature) {
+    return { security: { policy: input.policy, signature: input.signature }, error: null };
+  }
+  if (!input?.signed) return { security: null, error: null };
+  const security = resolveSecurity(void 0, calls, handle);
+  return security ? { security, error: null } : { security: null, error: secretRequiredError("Signing this URL") };
+}
 
 // src/tools/files.ts
 var API_BASE = "https://www.filestackapi.com/api";
-var STORE_BASE = "https://www.filestackapi.com/api/store/S3";
 var HANDLE_RE = /^[a-zA-Z0-9_\-]+$/;
 function validateHandle(handle) {
   if (!handle || !HANDLE_RE.test(handle)) {
@@ -68501,11 +68588,11 @@ function validateHandle(handle) {
   }
   return null;
 }
-async function filestackUpload(filePath, storeOptions) {
+async function filestackUpload(filePath, storeOptions, sec) {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
   if (filePath.startsWith("http://") || filePath.startsWith("https://")) {
-    return filestackStoreUrl(filePath, storeOptions);
+    return filestackStoreUrl(filePath, storeOptions, sec);
   }
   const stats = await (0, import_promises.stat)(filePath).catch(() => null);
   if (!stats || !stats.isFile()) {
@@ -68518,7 +68605,8 @@ async function filestackUpload(filePath, storeOptions) {
     client.on("upload.error", (e) => {
       apiError = e;
     });
-    const res = await client.upload(filePath, {}, storeOptions);
+    const security = resolveSecurity(sec, ["pick", "store"]) ?? void 0;
+    const res = await client.upload(filePath, {}, storeOptions, void 0, security);
     return success2({
       handle: res.handle,
       url: res.url,
@@ -68533,13 +68621,15 @@ async function filestackUpload(filePath, storeOptions) {
     return toolError(code, reason ? `Upload failed: ${reason}` : e.message ?? "Upload failed");
   }
 }
-async function filestackRetrieve(handle) {
+async function filestackRetrieve(handle, sec) {
   if (!hasApiKey()) return AUTH_ERROR;
   const err = validateHandle(handle);
   if (err) return toolError("invalid_input", err);
   const { apiKey } = getCredentials();
   try {
-    const res = await (0, import_node_fetch.default)(`${API_BASE}/file/${handle}/metadata?key=${apiKey}`);
+    const security = resolveSecurity(sec, ["read", "stat"], handle);
+    const auth = security ? `&policy=${encodeURIComponent(security.policy)}&signature=${encodeURIComponent(security.signature)}` : "";
+    const res = await (0, import_node_fetch.default)(`${API_BASE}/file/${handle}/metadata?key=${apiKey}${auth}`);
     if (!res.ok) {
       const text = await res.text();
       return toolError(res.status, text || res.statusText);
@@ -68556,9 +68646,9 @@ async function filestackDelete(handle, policy, signature) {
   const err = validateHandle(handle);
   if (err) return toolError("invalid_input", err);
   const { apiKey } = getCredentials();
-  let url2 = `${API_BASE}/file/${handle}?key=${apiKey}`;
-  if (policy) url2 += `&policy=${encodeURIComponent(policy)}`;
-  if (signature) url2 += `&signature=${encodeURIComponent(signature)}`;
+  const security = resolveSecurity({ policy, signature }, ["remove"], handle);
+  if (!security) return secretRequiredError("Deleting a file");
+  const url2 = `${API_BASE}/file/${handle}?key=${apiKey}&policy=${encodeURIComponent(security.policy)}&signature=${encodeURIComponent(security.signature)}`;
   try {
     const res = await (0, import_node_fetch.default)(url2, { method: "DELETE" });
     if (!res.ok) {
@@ -68571,25 +68661,38 @@ async function filestackDelete(handle, policy, signature) {
     return toolError(500, `Network error: ${e.message ?? "Request failed"}`);
   }
 }
-async function filestackStoreUrl(sourceUrl, storeOptions) {
+var STORE_PARAM_KEYS = ["location", "path", "container", "access", "filename", "region"];
+function pickStoreParams(storeOptions) {
+  if (!storeOptions) return void 0;
+  const picked = {};
+  for (const key of STORE_PARAM_KEYS) {
+    if (storeOptions[key] !== void 0) picked[key] = storeOptions[key];
+  }
+  return picked;
+}
+async function filestackStoreUrl(sourceUrl, storeOptions, sec) {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
   try {
-    const body = { url: sourceUrl, ...storeOptions };
-    const res = await (0, import_node_fetch.default)(`${STORE_BASE}?key=${apiKey}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
+    const { init } = await Promise.resolve().then(() => __toESM(require_main()));
+    const client = init(apiKey);
+    const security = resolveSecurity(sec, ["store", "convert"]) ?? void 0;
+    const res = await client.storeURL(sourceUrl, pickStoreParams(storeOptions), void 0, security);
+    return success2({
+      handle: res.handle,
+      url: res.url,
+      filename: res.filename,
+      size: res.size,
+      type: res.type ?? res.mimetype
     });
-    if (!res.ok) {
-      const text = await res.text();
-      return toolError(res.status, text || res.statusText);
-    }
-    const data = await res.json();
-    return success2(data);
   } catch (err) {
     const e = err;
-    return toolError(500, `Network error: ${e.message ?? "Request failed"}`);
+    if (e.response?.status) {
+      const data = e.response.data;
+      const reason = typeof data === "string" ? data : data?.error ?? e.message ?? "request failed";
+      return toolError(e.response.status, `Store failed: ${reason}`);
+    }
+    return toolError(500, e.message ?? "Store failed");
   }
 }
 
@@ -68607,7 +68710,7 @@ var transforms_manifest_default = {
         { name: "width", type: "number", description: "Width in pixels" },
         { name: "height", type: "number", description: "Height in pixels" },
         { name: "fit", type: "string", values: ["clip", "crop", "scale", "max"], description: "Resize strategy" },
-        { name: "align", type: "string", values: ["top", "middle", "bottom", "left", "right", "center", "faces"], description: "Alignment when cropping" }
+        { name: "align", type: "string", values: ["top", "bottom", "left", "right", "center", "faces"], description: "Alignment when cropping" }
       ]
     },
     {
@@ -68688,7 +68791,7 @@ var transforms_manifest_default = {
       category: "image",
       description: "Apply oil-painting effect",
       params: [
-        { name: "amount", type: "number", description: "Effect intensity (2-100)" }
+        { name: "amount", type: "number", description: "Effect intensity (1-10)" }
       ]
     },
     {
@@ -68746,7 +68849,7 @@ var transforms_manifest_default = {
     {
       name: "no_metadata",
       category: "image",
-      description: "Strip all EXIF, IPTC, XMP, and color profile metadata",
+      description: "Request removal of embedded metadata. To reliably strip EXIF data (including GPS location), IPTC and XMP, use output with strip:true.",
       params: []
     },
     {
@@ -69039,13 +69142,13 @@ var transforms_manifest_default = {
       category: "video",
       description: "Transcode video via Telestream (async \u2014 returns a status URL to poll). Use filestack_convert_video tool for proper async handling.",
       params: [
-        { name: "preset", type: "string", description: "Output preset (h264, hls, dash, mp3, etc.)" },
+        { name: "preset", type: "string", description: "Output preset. Common: h264, mp4, webm, mp3, m4a. Streaming: hls.variant, hls.variant.playlist, hls.variant.audio, dash.variant, dash.variant.audio, dash.variant.playlist (streaming needs custom S3 storage). Also: aac, avc.intra, h264.baseline, h264.hi, h265, h265.4K, imx, mpeg2, mpegps, mpegts.h264, mpegts.mpeg2, oga, ogg, ogg.hi, prores422, thumbnail, vorbis, webm.hi, webm.vp8, webm.vp9, xdcam." },
         { name: "width", type: "number", description: "Output width" },
         { name: "height", type: "number", description: "Output height" },
         { name: "fps", type: "number", description: "Frames per second" },
         { name: "video_bitrate", type: "number", description: "Video bitrate (kbps)" },
         { name: "audio_bitrate", type: "number", description: "Audio bitrate (kbps)" },
-        { name: "force", type: "boolean", description: "Force re-encode even if format matches" }
+        { name: "force", type: "boolean", description: "Start a new conversion instead of returning the cached result for the same source and settings" }
       ]
     },
     {
@@ -69073,9 +69176,15 @@ var transforms_manifest_default = {
       category: "code",
       description: "Minify a JavaScript source file via Babel/UglifyJS",
       params: [
-        { name: "gzip", type: "boolean", description: "Also gzip the output" },
-        { name: "booleans", type: "boolean", description: "Optimize booleans" },
-        { name: "mangle", type: "boolean", description: "Mangle variable names" }
+        { name: "gzip", type: "boolean", description: "Also gzip the output (default false)" },
+        { name: "mangle", type: "boolean", description: "Shorten variable names (default true)" },
+        { name: "merge_vars", type: "boolean", description: "Merge variables (default true)" },
+        { name: "remove_console", type: "boolean", description: "Remove console.* calls (default false)" },
+        { name: "remove_undefined", type: "boolean", description: "Remove undefined assignments (default true)" },
+        { name: "keep_fn_name", type: "boolean", description: "Keep function names (default false)" },
+        { name: "keep_class_name", type: "boolean", description: "Keep class names (default false)" },
+        { name: "targets", type: "string", description: 'Browserslist targets for transpiling, e.g. "> 1%"' },
+        { name: "use_babel_polyfill", type: "boolean", description: "Include the Babel polyfill (default false)" }
       ]
     },
     {
@@ -69098,7 +69207,8 @@ var transforms_manifest_default = {
         { name: "page", type: "number", description: "Page number to extract (PDF input)" },
         { name: "density", type: "number", description: "Output DPI (PDF rasterization)" },
         { name: "secure", type: "boolean", description: "Disable JavaScript in PDF output" },
-        { name: "docinfo", type: "boolean", description: "Preserve document metadata" }
+        { name: "docinfo", type: "boolean", description: "Preserve document metadata" },
+        { name: "strip", type: "boolean", description: "Remove embedded metadata (EXIF including GPS location, IPTC, XMP) from the output. Recommended for privacy." }
       ]
     },
     {
@@ -69120,8 +69230,8 @@ var transforms_manifest_default = {
       category: "delivery",
       description: "Set CDN cache behavior for the output",
       params: [
-        { name: "expiry", type: "number", description: "Cache TTL in seconds" },
-        { name: "cache", type: "boolean", description: "Enable or disable caching" }
+        { name: "false", type: "boolean", description: "true disables CDN caching for this URL (emitted as cache=false)" },
+        { name: "expiry", type: "number", description: "Cache lifetime in seconds" }
       ]
     },
     {
@@ -69146,7 +69256,7 @@ var transforms_manifest_default = {
 };
 
 // src/tools/transform.ts
-var CDN_BASE = "https://cdn.filestackcontent.com";
+var CDN_BASE2 = "https://cdn.filestackcontent.com";
 var PROCESS_BASE = "https://process.filestackapi.com";
 function extractHandle(handleOrUrl) {
   if (handleOrUrl.startsWith("https://cdn.filestackcontent.com/")) {
@@ -69155,28 +69265,51 @@ function extractHandle(handleOrUrl) {
   }
   return handleOrUrl;
 }
+function formatParamValue(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(formatParamValue).join(",")}]`;
+  }
+  if (typeof value === "string" && (value.includes("/") || value.includes(","))) {
+    return `"${value}"`;
+  }
+  return String(value);
+}
+function formatParams(params) {
+  return Object.entries(params).map(([k, v]) => `${k}:${formatParamValue(v)}`).join(",");
+}
 function buildTransformSegment(t) {
   if (!t.params || Object.keys(t.params).length === 0) {
     return t.operation;
   }
-  const paramStr = Object.entries(t.params).map(([k, v]) => `${k}:${v}`).join(",");
-  return `${t.operation}=${paramStr}`;
+  if (t.operation === "cache" && t.params.false === true && Object.keys(t.params).length === 1) {
+    return "cache=false";
+  }
+  return `${t.operation}=${formatParams(t.params)}`;
 }
-function filestackTransformUrl(handleOrUrl, transforms) {
+function filestackTransformUrl(handleOrUrl, transforms, sec) {
   const handle = extractHandle(handleOrUrl);
   if (!handle) {
     return toolError("invalid_input", "handle or URL is required");
   }
-  const segments = transforms.map(buildTransformSegment);
-  const url2 = `${CDN_BASE}/${segments.join("/")}/${handle}`;
+  const { security, error: error2 } = urlSecurity(sec, ["read", "convert"], handle);
+  if (error2) return error2;
+  const segments = [
+    ...security ? [securitySegment(security)] : [],
+    ...transforms.map(buildTransformSegment)
+  ];
+  const url2 = `${CDN_BASE2}/${segments.join("/")}/${handle}`;
   return success2(url2);
 }
-async function filestackTransformApply(handleOrUrl, transforms, storeOptions) {
+async function filestackTransformApply(handleOrUrl, transforms, storeOptions, sec) {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
   const handle = extractHandle(handleOrUrl);
-  const segments = transforms.map(buildTransformSegment);
-  const storeSegment = storeOptions ? `store=${Object.entries(storeOptions).map(([k, v]) => `${k}:${v}`).join(",")}` : "store";
+  const security = resolveSecurity(sec, ["convert", "store"], handle);
+  const segments = [
+    ...security ? [securitySegment(security)] : [],
+    ...transforms.map(buildTransformSegment)
+  ];
+  const storeSegment = storeOptions ? `store=${formatParams(storeOptions)}` : "store";
   try {
     const res = await (0, import_node_fetch2.default)(
       `${PROCESS_BASE}/${apiKey}/${segments.join("/")}/${storeSegment}/${handle}`,
@@ -69197,59 +69330,6 @@ function filestackListTransforms() {
   return success2(transforms_manifest_default.transforms);
 }
 
-// src/tools/security.ts
-var import_crypto = require("crypto");
-var CDN_BASE2 = "https://cdn.filestackcontent.com";
-var VALID_CALLS = ["pick", "read", "stat", "write", "writeUrl", "store", "convert", "remove", "exif", "runWorkflow"];
-function buildPolicyObject(options) {
-  const calls = Array.isArray(options.call) ? options.call : [options.call];
-  const policy = {
-    expiry: options.expiry,
-    call: calls
-  };
-  if (options.handle) policy.handle = options.handle;
-  if (options.url) policy.url = options.url;
-  if (options.path) policy.path = options.path;
-  if (options.container) policy.container = options.container;
-  if (options.minSize !== void 0) policy.minSize = options.minSize;
-  if (options.maxSize !== void 0) policy.maxSize = options.maxSize;
-  return policy;
-}
-function filestackGeneratePolicy(options) {
-  const calls = Array.isArray(options.call) ? options.call : [options.call];
-  const invalidCalls = calls.filter((c) => !VALID_CALLS.includes(c));
-  if (invalidCalls.length > 0) {
-    return toolError("invalid_input", `Invalid call values: ${invalidCalls.join(", ")}. Valid values: ${VALID_CALLS.join(", ")}`);
-  }
-  if (!options.expiry || options.expiry < Date.now() / 1e3) {
-    return toolError("invalid_input", "expiry must be a future unix timestamp (seconds)");
-  }
-  const policyObj = buildPolicyObject(options);
-  const policyJson = JSON.stringify(policyObj, Object.keys(policyObj).sort());
-  const policyB64 = Buffer.from(policyJson).toString("base64").replace(/\+/g, "-").replace(/\//g, "_");
-  return success2(policyB64);
-}
-function filestackSignPolicy(policyB64) {
-  if (!hasAppSecret()) return SECRET_ERROR;
-  const { appSecret } = getCredentials();
-  const signature = (0, import_crypto.createHmac)("sha256", appSecret).update(policyB64).digest("hex");
-  return success2(signature);
-}
-function filestackGenerateSignedUrl(handle, options) {
-  if (!hasApiKey()) return AUTH_ERROR;
-  if (!hasAppSecret()) return SECRET_ERROR;
-  const policyResult = filestackGeneratePolicy(options);
-  if (policyResult.result === null) return policyResult;
-  const sigResult = filestackSignPolicy(policyResult.result);
-  if (sigResult.result === null) return sigResult;
-  const signedUrl = `${CDN_BASE2}/security=policy:${policyResult.result},signature:${sigResult.result}/${handle}`;
-  return success2({
-    policy: policyResult.result,
-    signature: sigResult.result,
-    signedUrl
-  });
-}
-
 // src/tools/intelligence.ts
 var import_node_fetch3 = __toESM(require_lib2());
 var CDN_BASE3 = "https://cdn.filestackcontent.com";
@@ -69264,13 +69344,13 @@ async function filestackAnalyze(task, handleOrText, options) {
   if (!handleOrText || typeof handleOrText !== "string") {
     return toolError("invalid_input", task === "text_sentiment" ? "text is required" : "handle is required");
   }
-  const securitySeg = options?.policy && options?.signature ? `security=policy:${options.policy},signature:${options.signature}` : null;
+  const isText = task === "text_sentiment";
+  const security = resolveSecurity(options, ["read", "convert"], isText ? void 0 : handleOrText);
+  if (!security) return secretRequiredError(`The ${task} task`);
+  const securitySeg = securitySegment(security);
   let taskSeg;
   let pathSuffix;
-  if (task === "text_sentiment") {
-    if (!securitySeg) {
-      return toolError("invalid_input", 'text_sentiment requires a signed policy. Pass options.policy and options.signature (use filestack_generate_signed_url with call: ["convert"]).');
-    }
+  if (isText) {
     const text = options?.text ?? handleOrText;
     const language = options?.language;
     const escaped = encodeURIComponent(text);
@@ -69278,22 +69358,26 @@ async function filestackAnalyze(task, handleOrText, options) {
     taskSeg = `text_sentiment=text:"${escaped}"${langSeg}`;
     pathSuffix = "";
   } else if (task === "doc_detection") {
-    const segs = [];
-    if (options?.coords !== void 0) segs.push(`coords:${options.coords}`);
+    const segs = [`coords:${options?.coords ?? true}`];
     if (options?.preprocess !== void 0) segs.push(`preprocess:${options.preprocess}`);
-    taskSeg = segs.length ? `doc_detection=${segs.join(",")}` : "doc_detection";
+    taskSeg = `doc_detection=${segs.join(",")}`;
     pathSuffix = `/${encodeURIComponent(handleOrText)}`;
   } else {
     taskSeg = task;
     pathSuffix = `/${encodeURIComponent(handleOrText)}`;
   }
-  const segments = securitySeg ? `${securitySeg}/${taskSeg}` : taskSeg;
+  const segments = `${securitySeg}/${taskSeg}`;
   const url2 = `${CDN_BASE3}/${segments}${pathSuffix}`;
   try {
     const res = await (0, import_node_fetch3.default)(url2);
     if (!res.ok) {
       const text = await res.text();
       return toolError(res.status, text || res.statusText);
+    }
+    const contentType = res.headers.get("content-type") ?? "";
+    if (!contentType.includes("json")) {
+      const hint = task === "doc_detection" ? " doc_detection only returns JSON with coords:true; with coords:false it returns the cropped document image (use filestack_transform_url for that)." : "";
+      return toolError(415, `The ${task} task returned ${contentType || "a file"} instead of JSON.${hint}`);
     }
     const data = await res.json();
     return success2(data);
@@ -69324,7 +69408,7 @@ var VALID_FORMATS = [
   "webp",
   "svg"
 ];
-function filestackConvertDocument(handleOrUrl, format, options) {
+function filestackConvertDocument(handleOrUrl, format, options, sec) {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
   if (!handleOrUrl) return toolError("invalid_input", "handleOrUrl is required");
@@ -69338,8 +69422,10 @@ function filestackConvertDocument(handleOrUrl, format, options) {
   if (options?.pageformat) params.push(`pageformat:${options.pageformat}`);
   if (options?.pageorientation) params.push(`pageorientation:${options.pageorientation}`);
   if (options?.secure !== void 0) params.push(`secure:${options.secure}`);
-  const outputSeg = `output=${params.join(",")}`;
   const isExternalUrl = /^https?:\/\//.test(handleOrUrl);
+  const { security, error: error2 } = urlSecurity(sec, ["read", "convert"], isExternalUrl ? void 0 : handleOrUrl);
+  if (error2) return error2;
+  const outputSeg = (security ? `${securitySegment(security)}/` : "") + `output=${params.join(",")}`;
   const url2 = isExternalUrl ? `${CDN_BASE4}/${apiKey}/${outputSeg}/${encodeURIComponent(handleOrUrl)}` : `${CDN_BASE4}/${outputSeg}/${handleOrUrl}`;
   return success2({ url: url2 });
 }
@@ -69347,20 +69433,106 @@ function filestackConvertDocument(handleOrUrl, format, options) {
 // src/tools/video.ts
 var import_node_fetch4 = __toESM(require_lib2());
 var CDN_BASE5 = "https://cdn.filestackcontent.com";
-async function filestackConvertVideo(handleOrUrl, preset, options) {
+var VIDEO_PRESETS = [
+  "aac",
+  "avc.intra",
+  "dash.variant",
+  "dash.variant.audio",
+  "dash.variant.playlist",
+  "h264",
+  "h264.baseline",
+  "h264.hi",
+  "h265",
+  "h265.4K",
+  "hls.variant",
+  "hls.variant.audio",
+  "hls.variant.playlist",
+  "imx",
+  "m4a",
+  "mp3",
+  "mp4",
+  "mpeg2",
+  "mpegps",
+  "mpegts.h264",
+  "mpegts.mpeg2",
+  "oga",
+  "ogg",
+  "ogg.hi",
+  "prores422",
+  "thumbnail",
+  "vorbis",
+  "webm",
+  "webm.hi",
+  "webm.vp8",
+  "webm.vp9",
+  "xdcam"
+];
+var VIDEO_OPTIONS = [
+  "access",
+  "aspect_mode",
+  "audio_bitrate",
+  "audio_channels",
+  "audio_codec",
+  "audio_sample_rate",
+  "clip_length",
+  "clip_offset",
+  "container",
+  "dash_profile",
+  "extname",
+  "filename",
+  "force",
+  "fps",
+  "height",
+  "keyframe_interval",
+  "location",
+  "mute_audio_tracks",
+  "path",
+  "quality",
+  "segment_time",
+  "thumbnail_offset",
+  "title",
+  "two_pass",
+  "upscale",
+  "video_bitrate",
+  "watermark_top",
+  "watermark_right",
+  "watermark_bottom",
+  "watermark_left",
+  "watermark_url",
+  "width"
+];
+function isUrl(source) {
+  return /^https?:\/\//.test(source);
+}
+function sourceSegment(handleOrUrl) {
+  return isUrl(handleOrUrl) ? encodeURIComponent(handleOrUrl) : handleOrUrl;
+}
+function statusUrl(apiKey, uuid3, handleOrUrl, securityPart = "") {
+  return `${CDN_BASE5}/${apiKey}/${securityPart}video_status=uuid:${uuid3}/${sourceSegment(handleOrUrl)}`;
+}
+async function filestackConvertVideo(handleOrUrl, preset, options, sec) {
   if (!hasApiKey()) return AUTH_ERROR;
-  const { apiKey } = getCredentials();
+  const apiKey = getCredentials().apiKey;
   if (!handleOrUrl) return toolError("invalid_input", "handleOrUrl is required");
-  if (!preset) return toolError("invalid_input", "preset is required (e.g. h264, hls, dash, mp3, mp4, m4a, webm)");
-  const params = [`preset:${preset}`];
-  if (options) {
-    for (const [k, v] of Object.entries(options)) {
-      if (v !== void 0 && v !== null) params.push(`${k}:${v}`);
-    }
+  if (!VIDEO_PRESETS.includes(preset)) {
+    return toolError(
+      "invalid_input",
+      `Unknown preset '${preset}'. Common: h264, mp4, webm, mp3, m4a. Streaming: hls.variant, hls.variant.playlist, dash.variant, dash.variant.playlist (needs custom S3 storage). All: ${VIDEO_PRESETS.join(", ")}`
+    );
   }
+  const params = [`preset:${preset}`];
+  for (const [k, v] of Object.entries(options ?? {})) {
+    if (v === void 0 || v === null) continue;
+    if (!VIDEO_OPTIONS.includes(k)) {
+      return toolError("invalid_input", `Unknown video option '${k}'. Valid options: ${VIDEO_OPTIONS.join(", ")}`);
+    }
+    params.push(`${k}:${formatParamValue(v)}`);
+  }
+  const external = isUrl(handleOrUrl);
+  const security = resolveSecurity(sec, ["convert"], external ? void 0 : handleOrUrl);
+  const securityPart = security ? `${securitySegment(security)}/` : "";
   const taskSeg = `video_convert=${params.join(",")}`;
-  const isExternalUrl = /^https?:\/\//.test(handleOrUrl);
-  const url2 = isExternalUrl ? `${CDN_BASE5}/${apiKey}/${taskSeg}/${encodeURIComponent(handleOrUrl)}` : `${CDN_BASE5}/${taskSeg}/${handleOrUrl}`;
+  const url2 = external ? `${CDN_BASE5}/${apiKey}/${securityPart}${taskSeg}/${encodeURIComponent(handleOrUrl)}` : `${CDN_BASE5}/${securityPart}${taskSeg}/${handleOrUrl}`;
   try {
     const res = await (0, import_node_fetch4.default)(url2);
     if (!res.ok) {
@@ -69373,7 +69545,7 @@ async function filestackConvertVideo(handleOrUrl, preset, options) {
     }
     return success2({
       uuid: data.uuid,
-      status_url: `${CDN_BASE5}/video_convert/${data.uuid}`,
+      status_url: statusUrl(apiKey, data.uuid, handleOrUrl),
       timestamp: data.timestamp ?? Date.now() / 1e3
     });
   } catch (err) {
@@ -69381,13 +69553,19 @@ async function filestackConvertVideo(handleOrUrl, preset, options) {
     return toolError(500, `Network error: ${e.message ?? "Request failed"}`);
   }
 }
-async function filestackVideoStatus(uuid3) {
+async function filestackVideoStatus(uuid3, handleOrUrl, sec) {
   if (!hasApiKey()) return AUTH_ERROR;
+  const apiKey = getCredentials().apiKey;
   if (!uuid3 || !/^[a-f0-9-]+$/i.test(uuid3)) {
-    return toolError("invalid_input", "uuid must be a valid UUID");
+    return toolError("invalid_input", "uuid must be the UUID returned by filestack_convert_video");
   }
+  if (!handleOrUrl) {
+    return toolError("invalid_input", "handleOrUrl is required: the same file handle or URL the conversion was submitted for");
+  }
+  const security = resolveSecurity(sec, ["convert"], isUrl(handleOrUrl) ? void 0 : handleOrUrl);
+  const securityPart = security ? `${securitySegment(security)}/` : "";
   try {
-    const res = await (0, import_node_fetch4.default)(`${CDN_BASE5}/video_convert/${uuid3}`);
+    const res = await (0, import_node_fetch4.default)(statusUrl(apiKey, uuid3, handleOrUrl, securityPart));
     if (!res.ok) {
       const text = await res.text();
       return toolError(res.status, text || res.statusText);
@@ -69403,7 +69581,7 @@ async function filestackVideoStatus(uuid3) {
 // src/tools/archive.ts
 var CDN_BASE6 = "https://cdn.filestackcontent.com";
 var HANDLE_RE2 = /^[a-zA-Z0-9_\-]+$/;
-function filestackZipFiles(handles) {
+function filestackZipFiles(handles, sec) {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
   if (!Array.isArray(handles) || handles.length === 0) {
@@ -69417,14 +69595,17 @@ function filestackZipFiles(handles) {
       return toolError("invalid_input", `Invalid handle in array: ${String(h).slice(0, 40)}`);
     }
   }
+  const { security, error: error2 } = urlSecurity(sec, ["read", "convert"]);
+  if (error2) return error2;
   const list = `[${handles.join(",")}]`;
-  const url2 = `${CDN_BASE6}/${apiKey}/zip/${list}`;
+  const securityPart = security ? `${securitySegment(security)}/` : "";
+  const url2 = `${CDN_BASE6}/${apiKey}/${securityPart}zip/${list}`;
   return success2({ url: url2 });
 }
 
 // src/tools/capture.ts
 var CDN_BASE7 = "https://cdn.filestackcontent.com";
-function filestackScreenshotUrl(targetUrl, options) {
+function filestackScreenshotUrl(targetUrl, options, sec) {
   if (!hasApiKey()) return AUTH_ERROR;
   const { apiKey } = getCredentials();
   if (!targetUrl || !/^https?:\/\//.test(targetUrl)) {
@@ -69438,8 +69619,11 @@ function filestackScreenshotUrl(targetUrl, options) {
   if (options?.delay !== void 0) params.push(`delay:${options.delay}`);
   if (options?.orientation) params.push(`orientation:${options.orientation}`);
   if (options?.device) params.push(`device:${options.device}`);
+  const { security, error: error2 } = urlSecurity(sec, ["read", "convert"]);
+  if (error2) return error2;
   const taskSeg = params.length ? `urlscreenshot=${params.join(",")}` : "urlscreenshot";
-  const url2 = `${CDN_BASE7}/${apiKey}/${taskSeg}/${encodeURIComponent(targetUrl)}`;
+  const securityPart = security ? `${securitySegment(security)}/` : "";
+  const url2 = `${CDN_BASE7}/${apiKey}/${securityPart}${taskSeg}/${encodeURIComponent(targetUrl)}`;
   return success2({ url: url2 });
 }
 
@@ -69454,12 +69638,10 @@ async function filestackRunWorkflow(handleOrUrl, workflowId, options) {
   if (!workflowId || !UUID_RE.test(workflowId)) {
     return toolError("invalid_input", "workflowId must be a UUID (find it in dev.filestack.com \u2192 Workflows)");
   }
-  const segments = [];
-  if (options?.policy && options?.signature) {
-    segments.push(`security=policy:${options.policy},signature:${options.signature}`);
-  }
-  segments.push(`run_workflow=id:${workflowId}`);
   const isExternalUrl = /^https?:\/\//.test(handleOrUrl);
+  const security = resolveSecurity(options, ["convert", "runWorkflow"], isExternalUrl ? void 0 : handleOrUrl);
+  if (!security) return secretRequiredError("Running a workflow");
+  const segments = [securitySegment(security), `run_workflow=id:${workflowId}`];
   const url2 = isExternalUrl ? `${CDN_BASE8}/${apiKey}/${segments.join("/")}/${encodeURIComponent(handleOrUrl)}` : `${CDN_BASE8}/${segments.join("/")}/${handleOrUrl}`;
   try {
     const res = await (0, import_node_fetch5.default)(url2);
@@ -69507,16 +69689,102 @@ function filestackSignWebhookPayload(body, webhookSecret, timestamp) {
   });
 }
 
+// src/tools/setup.ts
+var import_node_fetch6 = __toESM(require_lib2());
+var PREFETCH_URL = "https://upload.filestackapi.com/prefetch";
+async function filestackCheckSetup() {
+  const { apiKey, appSecret } = getCredentials();
+  const appSecretSet = appSecret !== null;
+  const secretNote = appSecretSet ? " App secret is configured (needed for AI analysis, workflows, deleting files and security-enabled apps)." : " No app secret is configured yet; it is needed for AI analysis, workflows, deleting files and security-enabled apps (Developer Portal \u2192 Security \u2192 App Secret).";
+  if (!apiKey) {
+    return success2({
+      apiKeySet: false,
+      appSecretSet,
+      keyValid: null,
+      blocked: false,
+      message: `No Filestack API key is configured. Get a free key at ${SIGNUP_URL}, then run ${CONFIGURE_COMMAND} in Claude Code, paste it, and restart Claude Code.`
+    });
+  }
+  try {
+    const res = await (0, import_node_fetch6.default)(PREFETCH_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ apikey: apiKey })
+    });
+    if (res.ok) {
+      return success2({ apiKeySet: true, appSecretSet, keyValid: true, blocked: false, message: "API key works." + secretNote });
+    }
+    if (res.status === 404) {
+      return success2({
+        apiKeySet: true,
+        appSecretSet,
+        keyValid: false,
+        blocked: false,
+        message: `API key not found. Copy it again from the Developer Portal (dev.filestack.com \u2192 your app) and update it with ${CONFIGURE_COMMAND}.`
+      });
+    }
+    if (res.status === 429) {
+      return success2({
+        apiKeySet: true,
+        appSecretSet,
+        keyValid: true,
+        blocked: true,
+        message: "The app is blocked: it reached its free-plan limit or has an unpaid invoice. Log in at https://dev.filestack.com/ to upgrade or pay; retrying will not help."
+      });
+    }
+    if (res.status === 403) {
+      return success2({
+        apiKeySet: true,
+        appSecretSet,
+        keyValid: true,
+        blocked: true,
+        message: "The app refused the request: it is blocked, or its domain whitelist (Developer Portal \u2192 Security) does not allow this request. Check both at https://dev.filestack.com/."
+      });
+    }
+    const text = await res.text();
+    return success2({
+      apiKeySet: true,
+      appSecretSet,
+      keyValid: null,
+      blocked: false,
+      message: `Unexpected response ${res.status}: ${text.slice(0, 200)}`
+    });
+  } catch (err) {
+    const e = err;
+    return success2({
+      apiKeySet: true,
+      appSecretSet,
+      keyValid: null,
+      blocked: false,
+      message: `Could not reach Filestack: ${e.message ?? "network error"}`
+    });
+  }
+}
+
 // src/index.ts
+var API_SECURITY_PROPS = {
+  policy: { type: "string", description: "Optional explicit base64 security policy. Omit to sign automatically when the app secret is configured (needed only if app security is enabled)." },
+  signature: { type: "string", description: "Optional explicit HMAC-SHA256 hex signature for the policy." }
+};
+var URL_SECURITY_PROPS = {
+  ...API_SECURITY_PROPS,
+  signed: { type: "boolean", description: "Add a short-lived (1 hour) signed security segment to the URL using the app secret (calls: read, convert). Needed when app security is enabled. Default false." }
+};
 var TOOLS = [
   {
+    name: "filestack_check_setup",
+    description: "Check the Filestack setup: is an API key configured, is it valid, is the app blocked, and is an app secret configured. Run this first, and whenever calls fail with 403/404/429.",
+    inputSchema: { type: "object", properties: {} }
+  },
+  {
     name: "filestack_upload",
-    description: "Upload a local file or remote URL to Filestack and return a file handle",
+    description: "Upload a local file or remote URL to Filestack. Returns { handle, url, filename, size, type }.",
     inputSchema: {
       type: "object",
       properties: {
         filePath: { type: "string", description: "Local file path or remote URL to upload" },
-        storeOptions: { type: "object", description: "Optional storage options (location, path, container, access)" }
+        storeOptions: { type: "object", description: "Optional storage options (location, path, container, access)" },
+        ...API_SECURITY_PROPS
       },
       required: ["filePath"]
     }
@@ -69526,31 +69794,32 @@ var TOOLS = [
     description: "Retrieve metadata for a Filestack file handle",
     inputSchema: {
       type: "object",
-      properties: { handle: { type: "string", description: "Filestack file handle" } },
+      properties: { handle: { type: "string", description: "Filestack file handle" }, ...API_SECURITY_PROPS },
       required: ["handle"]
     }
   },
   {
     name: "filestack_delete",
-    description: "Delete a stored file by handle (policy + signature required if app security is enabled)",
+    description: "Delete a stored file by handle. Always requires a security policy: signed automatically when the app secret is configured, or pass policy + signature. (Policy calls: remove.)",
     inputSchema: {
       type: "object",
       properties: {
         handle: { type: "string" },
-        policy: { type: "string", description: "Base64-encoded security policy (if required)" },
-        signature: { type: "string", description: "HMAC-SHA256 hex signature (if required)" }
+        policy: { type: "string", description: "Optional explicit base64 policy (call: remove). Omit to sign automatically with the app secret." },
+        signature: { type: "string", description: "Optional explicit HMAC-SHA256 hex signature for the policy." }
       },
       required: ["handle"]
     }
   },
   {
     name: "filestack_store_url",
-    description: "Store a remote URL to Filestack and return a file handle",
+    description: "Fetch a remote URL and store it as a new Filestack file. Returns { handle, url, filename, size, type }.",
     inputSchema: {
       type: "object",
       properties: {
         sourceUrl: { type: "string", description: "Remote URL to store" },
-        storeOptions: { type: "object" }
+        storeOptions: { type: "object", description: "Optional: location (s3, gcs, azure, dropbox, rackspace), path, container, access (public/private), filename, region" },
+        ...API_SECURITY_PROPS
       },
       required: ["sourceUrl"]
     }
@@ -69572,7 +69841,8 @@ var TOOLS = [
             },
             required: ["operation"]
           }
-        }
+        },
+        ...URL_SECURITY_PROPS
       },
       required: ["handleOrUrl", "transforms"]
     }
@@ -69585,7 +69855,8 @@ var TOOLS = [
       properties: {
         handleOrUrl: { type: "string" },
         transforms: { type: "array", items: { type: "object" } },
-        storeOptions: { type: "object" }
+        storeOptions: { type: "object" },
+        ...API_SECURITY_PROPS
       },
       required: ["handleOrUrl", "transforms"]
     }
@@ -69648,7 +69919,7 @@ var TOOLS = [
   },
   {
     name: "filestack_analyze",
-    description: "Run a Filestack intelligence (AI/ML) task: tags, sfw, caption, ocr, copyright, image_sentiment, doc_detection, or text_sentiment. Returns task-specific JSON.",
+    description: `Run a Filestack intelligence (AI/ML) task: tags, sfw, caption, ocr, copyright, image_sentiment, doc_detection, or text_sentiment. Returns task-specific JSON. Always requires a security policy: signed automatically when the app secret is configured, or pass policy + signature. (Policy calls: read, convert.) The app's plan must include the task, otherwise Filestack returns 403 "You don't have permission to perform this task".`,
     inputSchema: {
       type: "object",
       properties: {
@@ -69663,7 +69934,7 @@ var TOOLS = [
         },
         options: {
           type: "object",
-          description: "Task-specific options: doc_detection (coords, preprocess); text_sentiment (text, language)"
+          description: "Task-specific options: doc_detection (coords \u2014 default true, returns { coords: { x, y, width, height } }; preprocess); text_sentiment (text, language). Optional explicit security: policy, signature."
         }
       },
       required: ["task", "handleOrText"]
@@ -69684,34 +69955,44 @@ var TOOLS = [
         options: {
           type: "object",
           description: "Optional: page (PDF page to extract), density (DPI), quality, pageformat (a4/letter/etc.), pageorientation, secure"
-        }
+        },
+        ...URL_SECURITY_PROPS
       },
       required: ["handleOrUrl", "format"]
     }
   },
   {
     name: "filestack_convert_video",
-    description: "Submit a video transcode job (async, Telestream-backed). Returns a UUID and status_url. Use filestack_video_status to poll, or configure a webhook for the fp.video_converse event.",
+    description: "Submit a video transcode job (async). Returns a UUID and status_url. Poll with filestack_video_status (pass the same handleOrUrl), or configure a webhook for the fp.video_converse event.",
     inputSchema: {
       type: "object",
       properties: {
         handleOrUrl: { type: "string" },
-        preset: { type: "string", description: "Output preset: h264, hls, dash, mp3, mp4, m4a, webm, etc." },
+        preset: {
+          type: "string",
+          enum: [...VIDEO_PRESETS],
+          description: "Output preset. Common: h264, mp4, webm, mp3, m4a. Streaming: hls.variant, hls.variant.playlist, dash.variant, dash.variant.playlist (streaming needs custom S3 storage on the app)."
+        },
         options: {
           type: "object",
-          description: "Optional encoding params: width, height, fps, video_bitrate, audio_bitrate, force, clip_offset, clip_length, email, watermark_url, etc."
-        }
+          description: `Optional video_convert params: ${VIDEO_OPTIONS.join(", ")}. Storage: location (s3/gcs/azure/dropbox/rackspace), path, container, access, filename.`
+        },
+        ...API_SECURITY_PROPS
       },
       required: ["handleOrUrl", "preset"]
     }
   },
   {
     name: "filestack_video_status",
-    description: "Poll the status of a previously submitted video conversion job by UUID.",
+    description: "Poll the status of a video conversion job. Needs the UUID and the same file handle or URL the job was submitted for.",
     inputSchema: {
       type: "object",
-      properties: { uuid: { type: "string", description: "UUID returned by filestack_convert_video" } },
-      required: ["uuid"]
+      properties: {
+        uuid: { type: "string", description: "UUID returned by filestack_convert_video" },
+        handleOrUrl: { type: "string", description: "The file handle or URL the conversion was submitted for" },
+        ...API_SECURITY_PROPS
+      },
+      required: ["uuid", "handleOrUrl"]
     }
   },
   {
@@ -69724,7 +70005,8 @@ var TOOLS = [
           type: "array",
           items: { type: "string" },
           description: "File handles to bundle (max 100)"
-        }
+        },
+        ...URL_SECURITY_PROPS
       },
       required: ["handles"]
     }
@@ -69739,14 +70021,15 @@ var TOOLS = [
         options: {
           type: "object",
           description: "Optional: agent (desktop/mobile), mode (all/window), width, height, delay (ms), orientation (portrait/landscape), device (mobile profile)"
-        }
+        },
+        ...URL_SECURITY_PROPS
       },
       required: ["targetUrl"]
     }
   },
   {
     name: "filestack_run_workflow",
-    description: "Run a saved Filestack Workflow against a file handle or URL. Workflows are designed in dev.filestack.com -> Workflows and identified by UUID. Required policy calls: convert, runWorkflow.",
+    description: "Run a saved Filestack Workflow against a file handle or URL. Workflows are designed in dev.filestack.com -> Workflows and identified by UUID. Always requires a security policy: signed automatically when the app secret is configured, or pass policy + signature. (Policy calls: convert, runWorkflow.)",
     inputSchema: {
       type: "object",
       properties: {
@@ -69754,7 +70037,7 @@ var TOOLS = [
         workflowId: { type: "string", description: "Workflow UUID from dev.filestack.com -> Workflows" },
         options: {
           type: "object",
-          description: "For security-enabled apps: { policy, signature }. Policies must include both convert and runWorkflow calls."
+          description: "Optional explicit security: { policy, signature } with calls convert and runWorkflow. Omit to sign automatically with the app secret."
         }
       },
       required: ["handleOrUrl", "workflowId"]
@@ -69796,26 +70079,30 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }))
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
   const a = args ?? {};
+  const sec = { policy: a.policy, signature: a.signature, signed: a.signed === true };
   let result;
   try {
     switch (name) {
+      case "filestack_check_setup":
+        result = await filestackCheckSetup();
+        break;
       case "filestack_upload":
-        result = await filestackUpload(a.filePath, a.storeOptions);
+        result = await filestackUpload(a.filePath, a.storeOptions, sec);
         break;
       case "filestack_retrieve":
-        result = await filestackRetrieve(a.handle);
+        result = await filestackRetrieve(a.handle, sec);
         break;
       case "filestack_delete":
         result = await filestackDelete(a.handle, a.policy, a.signature);
         break;
       case "filestack_store_url":
-        result = await filestackStoreUrl(a.sourceUrl, a.storeOptions);
+        result = await filestackStoreUrl(a.sourceUrl, a.storeOptions, sec);
         break;
       case "filestack_transform_url":
-        result = filestackTransformUrl(a.handleOrUrl, a.transforms);
+        result = filestackTransformUrl(a.handleOrUrl, a.transforms, sec);
         break;
       case "filestack_transform_apply":
-        result = await filestackTransformApply(a.handleOrUrl, a.transforms, a.storeOptions);
+        result = await filestackTransformApply(a.handleOrUrl, a.transforms, a.storeOptions, sec);
         break;
       case "filestack_list_transforms":
         result = filestackListTransforms();
@@ -69840,26 +70127,29 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         result = await filestackConvertDocument(
           a.handleOrUrl,
           a.format,
-          a.options
+          a.options,
+          sec
         );
         break;
       case "filestack_convert_video":
         result = await filestackConvertVideo(
           a.handleOrUrl,
           a.preset,
-          a.options
+          a.options,
+          sec
         );
         break;
       case "filestack_video_status":
-        result = await filestackVideoStatus(a.uuid);
+        result = await filestackVideoStatus(a.uuid, a.handleOrUrl, sec);
         break;
       case "filestack_zip_files":
-        result = filestackZipFiles(a.handles);
+        result = filestackZipFiles(a.handles, sec);
         break;
       case "filestack_screenshot_url":
         result = filestackScreenshotUrl(
           a.targetUrl,
-          a.options
+          a.options,
+          sec
         );
         break;
       case "filestack_run_workflow":
@@ -69891,11 +70181,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const e = err;
     result = toolError("internal", e.message ?? "Unexpected error");
   }
-  const content = [];
-  if (isPlaceholderKey()) {
-    content.push({ type: "text", text: PLACEHOLDER_WARNING });
-  }
-  content.push({ type: "text", text: JSON.stringify(result) });
+  const content = [
+    { type: "text", text: JSON.stringify(result) }
+  ];
   return { content };
 });
 async function main() {

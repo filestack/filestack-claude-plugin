@@ -153,6 +153,25 @@ describe('filestack-webhook-setup skill', () => {
   });
 
   it('names no internal services', () => {
-    expect(md).not.toContain('filepicker-converse');
+    expect(md).not.toContain(['filepicker', 'converse'].join('-'));
+  });
+});
+
+describe('README', () => {
+  const md = read('README.md');
+
+  it('documents install-time setup instead of a demo key', () => {
+    expect(md).not.toMatch(/works immediately|out of the box with a demo/i);
+    expect(md).toContain('/plugin configure filestack-claude-plugin@filestack-plugin');
+    expect(md).toContain('filestack_check_setup');
+  });
+
+  it('uses real video presets and options', () => {
+    expect(md).not.toMatch(/`hls`|`dash`/);
+    expect(md).not.toMatch(/\bemail\b|upload_storage/);
+  });
+
+  it('uses the real AI result shapes', () => {
+    for (const wrong of ['corners', 'blocks, confidence', 'matches }', 'sentiment, confidence']) expect(md).not.toContain(wrong);
   });
 });

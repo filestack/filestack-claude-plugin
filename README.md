@@ -46,26 +46,29 @@ This plugin works with both **Claude Code** and **Cursor**. Install it from eith
 /plugin install filestack-claude-plugin@filestack-plugin
 ```
 
-The plugin works immediately with a built-in demo API key. For full access to your own Filestack account, set your API key (see [Configuration](#configuration)).
+During installation, Claude Code asks for your **Filestack API key** and, optionally, your **app secret**. The secret is stored securely. Then ask Claude to *"check my Filestack setup"*: it runs `filestack_check_setup` and tells you if anything is missing.
 
 > **Don't have a Filestack account yet?**
-> **Sign up free at <https://dev.filestack.com/signup/free/>**
+> **Sign up free at <https://dev.filestack.com/signup/free/>**, then copy the API key from the Developer Portal.
+
+There is no built-in demo key: every call runs against your own Filestack app.
 
 ## Configuration
 
-The plugin runs a local MCP server and works out of the box with a demo API key (`APQLlwqrRScGxhw78gs9Wz`). To use your own Filestack account, set your API key as an environment variable before starting your editor:
+Both values come from the [Filestack Developer Portal](https://dev.filestack.com/): the API key from your app, the app secret from its Security settings.
 
-```bash
-export FILESTACK_API_KEY=your_api_key
-export FILESTACK_APP_SECRET=your_app_secret  # only needed for security tools
+| Setting | Required | Needed for |
+|---------|----------|------------|
+| API key | Yes | Every tool that calls Filestack |
+| App secret | Optional | AI analysis (`filestack_analyze`), workflows (`filestack_run_workflow`), deleting files, signed URLs, and every call once app security is turned on. The tools sign requests automatically when it is set. |
+
+**Change the values later:** run `/plugin configure filestack-claude-plugin@filestack-plugin` in Claude Code, or use `/plugin` → Installed → Configure options. Then restart Claude Code.
+
+**Cursor, or older Claude Code versions:** set the environment variables `FILESTACK_API_KEY` and `FILESTACK_APP_SECRET`. In Claude Code, the most reliable place is the `env` section of `~/.claude/settings.json`, which works however Claude Code is launched:
+
+```json
+{ "env": { "FILESTACK_API_KEY": "your_api_key", "FILESTACK_APP_SECRET": "your_app_secret" } }
 ```
-
-You can find your API key and app secret in the [Filestack Developer Portal](https://dev.filestack.com/).
-
-| Variable | Required | Used by |
-|----------|----------|---------|
-| `FILESTACK_API_KEY` | No (demo key used if unset) | All file operation and transformation tools |
-| `FILESTACK_APP_SECRET` | Only for security tools | `filestack_sign_policy`, `filestack_generate_signed_url` |
 
 The MCP server runs locally via Node.js. It ships as a single bundled file, so there is nothing to `npm install`. Policy signing happens on your machine — your app secret never leaves your environment.
 
@@ -73,10 +76,11 @@ The MCP server runs locally via Node.js. It ships as a single bundled file, so t
 
 ## MCP Tools
 
-The plugin exposes 19 tools across 7 categories:
+The plugin exposes 20 tools across 8 categories:
 
 | Category | Tools |
 |----------|-------|
+| Setup | `filestack_check_setup` |
 | File operations | `filestack_upload`, `filestack_retrieve`, `filestack_delete`, `filestack_store_url` |
 | Transformations | `filestack_transform_url`, `filestack_transform_apply`, `filestack_list_transforms` |
 | Security | `filestack_generate_policy`, `filestack_sign_policy`, `filestack_generate_signed_url` |
@@ -84,6 +88,24 @@ The plugin exposes 19 tools across 7 categories:
 | Document & video | `filestack_convert_document`, `filestack_convert_video`, `filestack_video_status` |
 | Archive & capture | `filestack_zip_files`, `filestack_screenshot_url` |
 | Workflows & webhooks | `filestack_run_workflow`, `filestack_verify_webhook_signature`, `filestack_sign_webhook_payload` |
+
+### Setup
+
+#### `filestack_check_setup`
+
+Checks that an API key is configured and valid, whether the app is blocked (free-plan limit reached or unpaid invoice), and whether an app secret is configured. Run it first, and whenever calls fail with 403, 404 or 429.
+
+```
+"Check my Filestack setup"
+```
+
+**Returns:** `{ apiKeySet, appSecretSet, keyValid, blocked, message }`
+
+### Security for every tool
+
+- **API tools sign automatically.** Tools that call Filestack (`upload`, `retrieve`, `store_url`, `transform_apply`, `convert_video`, `video_status`) sign their requests automatically when the app secret is configured. They also accept an explicit `policy` + `signature`.
+- **Some tools always need a signed policy.** `filestack_analyze`, `filestack_run_workflow` and `filestack_delete` need one even when app security is off. Without the app secret (or an explicit pair) they return `secret_required`.
+- **URL tools sign only when asked.** `transform_url`, `convert_document`, `zip_files` and `screenshot_url` accept `policy` + `signature`, or `signed: true`, which adds a 1-hour signed segment. They never sign otherwise, so policies don't end up in shared links.
 
 ### File Operations
 
@@ -119,7 +141,7 @@ Get metadata for any file handle — size, MIME type, dimensions, upload date, e
 
 #### `filestack_delete`
 
-Delete a stored file. If your app has security enabled, a policy and signature are required.
+Delete a stored file. Deleting **always** needs a policy with the `remove` call, even when app security is off. The tool signs it automatically when the app secret is configured.
 
 ```
 "Delete file handle abc123XYZ"
@@ -129,8 +151,8 @@ Delete a stored file. If your app has security enabled, a policy and signature a
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `handle` | string | Yes | Filestack file handle |
-| `policy` | string | No | Base64-encoded security policy (if security is enabled) |
-| `signature` | string | No | HMAC-SHA256 hex signature (if security is enabled) |
+| `policy` | string | No | Explicit base64 policy (call `remove`); omit to sign automatically |
+| `signature` | string | No | HMAC-SHA256 hex signature for the explicit policy |
 
 #### `filestack_store_url`
 
@@ -267,11 +289,11 @@ Run a Filestack AI/ML task on a file (or text). One tool, 8 tasks:
 | `tags` | image handle | `{ tags: { auto: { keyword: confidence } } }` | Auto-tagging, search indexing |
 | `sfw` | image handle | `{ sfw: boolean }` | Content moderation |
 | `caption` | image handle | `{ caption: "..." }` | Alt-text, accessibility |
-| `ocr` | image / PDF handle | `{ text, blocks, confidence }` | Receipts, invoices, signage |
-| `copyright` | image handle | `{ copyright, matches }` | Stock photo / IP enforcement |
-| `image_sentiment` | image handle | `{ sentiment, confidence }` | Emotion detection in faces |
-| `doc_detection` | photo of doc | `{ detected, corners? }` | Mobile scanner UX |
-| `text_sentiment` | text string | `{ sentiment, confidence }` | Comment / review analysis |
+| `ocr` | image / PDF handle | `{ text, document: { text_areas }, text_area_percentage }` | Receipts, invoices, signage |
+| `copyright` | image handle | `{ copyright, licenses }` | Stock photo / IP enforcement |
+| `image_sentiment` | image handle | `{ emotions: { HAPPY, CALM, … } }` (0–100) | Emotion detection in faces |
+| `doc_detection` | photo of doc | `{ coords: { x, y, width, height } }` | Mobile scanner UX |
+| `text_sentiment` | text string | `{ emotions: { Positive, Negative, Neutral, Mixed } }` (0–1) | Comment / review analysis |
 
 ```
 "Is this image SFW?"
@@ -284,9 +306,9 @@ Run a Filestack AI/ML task on a file (or text). One tool, 8 tasks:
 |-----------|------|----------|-------------|
 | `task` | enum | Yes | One of the tasks above |
 | `handleOrText` | string | Yes | File handle (for file tasks) or text (for `text_sentiment`) |
-| `options` | object | No | `{ coords, preprocess }` for `doc_detection`; `{ language }` for `text_sentiment` |
+| `options` | object | No | `{ coords, preprocess }` for `doc_detection` (coords defaults to true); `{ language }` for `text_sentiment`; optional explicit `{ policy, signature }` |
 
-> Security note: when app security is enabled, the signing policy must include `convert` in `call`.
+> **AI tasks always need a signed policy** (calls `read` + `convert`), even when app security is off. The tool signs it automatically when the app secret is configured. Each task must also be included in your plan, otherwise Filestack answers 403 "You don't have permission to perform this task".
 
 > Video intelligence (`video_sfw`, `video_tagging`) is **not** a direct task — use `filestack_run_workflow` with a workflow that includes the video intelligence step.
 
@@ -312,28 +334,29 @@ Convert documents between formats (DOC/DOCX/ODT/PPT/PPTX/ODP/XLS/XLSX/ODS/HTML/T
 
 #### `filestack_convert_video`
 
-Submit a Telestream-backed video transcode job. Async — returns `{ uuid, status_url, timestamp }`. Use `filestack_video_status` to poll, or configure a webhook subscribed to `fp.video_converse`.
+Submit a video transcode job. Async — returns `{ uuid, status_url, timestamp }`. Use `filestack_video_status` to poll, or configure a webhook subscribed to `fp.video_converse`.
 
 ```
-"Transcode handle abc123 to HLS for streaming"
 "Convert this video to 720p H.264 MP4"
+"Transcode handle abc123 to an HLS playlist for streaming"
 ```
 
 **Parameters:**
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `handleOrUrl` | string | Yes | Source handle or URL |
-| `preset` | string | Yes | `h264`, `hls`, `dash`, `mp3`, `mp4`, `m4a`, `webm`, etc. |
-| `options` | object | No | `{ width, height, fps, video_bitrate, audio_bitrate, force, clip_offset, clip_length, watermark_url, email, ... }` |
+| `preset` | string | Yes | Common: `h264`, `mp4`, `webm`, `mp3`, `m4a`. Streaming: `hls.variant`, `hls.variant.playlist`, `dash.variant`, `dash.variant.playlist` (needs custom S3 storage) |
+| `options` | object | No | `{ width, height, fps, video_bitrate, audio_bitrate, clip_offset, clip_length, watermark_url, force, location, path, container, access, filename, ... }` |
 
 #### `filestack_video_status`
 
-Poll a previously submitted video conversion job.
+Poll a previously submitted video conversion job (`video_status=uuid:<UUID>` on the same source).
 
 **Parameters:**
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `uuid` | string | Yes | UUID returned by `filestack_convert_video` |
+| `handleOrUrl` | string | Yes | The same file handle or URL the conversion was submitted for |
 
 ---
 
@@ -385,7 +408,7 @@ Invoke a saved Filestack Workflow (designed in `dev.filestack.com → Workflows`
 |-----------|------|----------|-------------|
 | `handleOrUrl` | string | Yes | File handle or external URL |
 | `workflowId` | string (UUID) | Yes | Workflow UUID from the Developer Portal |
-| `options` | object | No | `{ policy, signature }` for security-enabled apps. Policy must include `convert` AND `runWorkflow` calls. |
+| `options` | object | No | Optional explicit `{ policy, signature }` (calls `convert` + `runWorkflow`). Running a workflow **always** needs a signed policy; the tool signs it automatically when the app secret is configured. |
 
 #### `filestack_verify_webhook_signature`
 
@@ -433,18 +456,36 @@ Skills activate automatically based on conversation context. They provide Claude
 - CDN loader setup (no bundler required)
 - Picker widget configuration — accepted file types, cloud sources, storage options, size limits, and the Picker 4 options (folder upload, mini uploader, background upload)
 - Upload response shape and TypeScript interfaces
+- Onboarding with your own API key: Claude checks the setup, then writes the key to the project's `.env` (kept out of git)
 - Framework-specific patterns for React (filestack-react 7) and Next.js
-- Common mistakes: wrong API key scope, missing CORS whitelist, transform chain ordering, unawaited upload promises
+- Common mistakes: blocked app or missing plan feature, the optional domain whitelist, transform chain ordering, unawaited uploads, where upload errors are reported
 
 ### filestack-error-diagnosis
 
 **Activates when:** You encounter Filestack API errors — HTTP 401/403/404/429, domain tokens (`filestackapi.com`, `filestackcontent.com`), error response shapes (`{"result": "error"}`, `{"error": ..., "result": null}`), or paste a Filestack error message.
 
 **Provides:**
-- HTTP error code reference with likely causes and fixes
-- Security policy error breakdown (expired policy, wrong signature, insufficient scope, CORS origin)
-- Transformation error table (unsupported format, size limit, timeout, invalid parameter)
-- Step-by-step diagnosis checklist: API key validation, policy expiry check, handle existence, CORS whitelist, transform parameter verification, rate limit detection
+- **Setup check first:** run `filestack_check_setup` to see whether the key is valid, the app is blocked, or the secret is missing.
+- **HTTP error reference,** including:
+  - blocked apps (429 or 403 "Application blocked": free-plan limit reached or unpaid invoice);
+  - features missing from the plan (403 "You don't have permission to perform this task");
+  - AI tasks and workflows without a signed policy;
+  - unknown API keys;
+  - the domain whitelist.
+- **Security policy errors:** expired policy, wrong signature, missing `call`.
+- **Transformation error table:** including array and quoting syntax.
+- **Step-by-step diagnosis checklist.**
+
+### filestack-security
+
+**Activates when:** You work with security policies, signatures or the app secret, turn on app security, or your app uses AI analysis, workflows or file deletes (these always need a signed policy).
+
+**Provides:**
+- When a signed policy is needed, and the call values for each operation.
+- Keeping the app secret on the server (never in `VITE_`/`NEXT_PUBLIC_` variables).
+- Signing short-lived policies on your server: a Node.js/Express endpoint, and Python `Security`.
+- Using them in the browser: `filestack.init(apikey, { security })`, `client.setSecurity` refresh, filestack-react `clientOptions`.
+- Signed delivery URLs, and server-side AI analysis, workflow and delete calls.
 
 ### filestack-webhook-setup
 
@@ -528,7 +569,12 @@ https://cdn.filestackcontent.com/security=policy:eyJ...,signature:a1b2c3.../XYZ1
 
 > "I'm getting `{"result": "error", "error": {"code": 403, "msg": "Policy required"}}` from the v1 API"
 
-Claude activates the `filestack-error-diagnosis` skill and walks through: Is security enabled on your app? Is the policy expired? Does the policy include `read` scope? Is your CORS origin whitelisted?
+Claude activates the `filestack-error-diagnosis` skill and works through these questions:
+- Is the key valid, or is the app blocked? It runs `filestack_check_setup`.
+- Is security enabled on your app, or is it an AI task or workflow, which always needs a policy?
+- Has the policy expired? Does it include the right `call`?
+- Is the feature on your plan?
+- Is the domain whitelist on?
 
 ### Add file upload to a React app
 
@@ -579,11 +625,13 @@ Transforms are chained left-to-right in the CDN URL. Put processing operations (
 
 | Problem | Solution |
 |---------|----------|
-| Tools return placeholder key warning | Set `FILESTACK_API_KEY` environment variable and restart your editor |
-| Security tools return "App secret not configured" | Set `FILESTACK_APP_SECRET` environment variable and restart your editor |
+| Tools return "No Filestack API key is configured" | Run `/plugin configure filestack-claude-plugin@filestack-plugin`, paste your API key, and restart Claude Code (or set `FILESTACK_API_KEY` in `~/.claude/settings.json` → `env`) |
+| Tools return `secret_required` / "No Filestack app secret is configured" | Add the app secret the same way. AI analysis, workflows and deletes always need it |
+| 429 or "Application blocked" | The app reached its free-plan limit or has an unpaid invoice. Log in at dev.filestack.com to upgrade or pay; retrying won't help |
+| 403 "You don't have permission to perform this task" | The feature isn't on your plan. Add it in the Developer Portal |
 | Skills not appearing after install | Restart your editor — skills load at session start |
 | `filestack_upload` fails for local files | Ensure the file path is absolute or relative to the working directory |
-| `filestack_transform_apply` returns 403 | Your account may not have processing permissions — check the Filestack Developer Portal |
+| `filestack_transform_apply` returns 403 | Run `filestack_check_setup`; if app security is on, configure the app secret so the tool can sign requests |
 | Signed URLs return 403 | Verify the policy hasn't expired and includes the correct `call` scope for the operation |
 
 ---
