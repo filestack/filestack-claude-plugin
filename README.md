@@ -67,7 +67,7 @@ You can find your API key and app secret in the [Filestack Developer Portal](htt
 | `FILESTACK_API_KEY` | No (demo key used if unset) | All file operation and transformation tools |
 | `FILESTACK_APP_SECRET` | Only for security tools | `filestack_sign_policy`, `filestack_generate_signed_url` |
 
-The MCP server runs locally via Node.js. Policy signing happens on your machine — your app secret never leaves your environment.
+The MCP server runs locally via Node.js. It ships as a single bundled file, so there is nothing to `npm install`. Policy signing happens on your machine — your app secret never leaves your environment.
 
 ---
 
@@ -429,11 +429,11 @@ Skills activate automatically based on conversation context. They provide Claude
 **Activates when:** You import Filestack SDKs (`filestack-js`, `from filestack import`), use SDK methods (`client.picker(`, `client.upload(`), reference picker config options (`fromSources`, `storeTo`, `acceptedFileTypes`), or ask how to add file upload to your app.
 
 **Provides:**
-- SDK initialization for JavaScript/TypeScript and Python
+- SDK initialization for JavaScript/TypeScript and Python. New code defaults to filestack-js 4.x, which loads Picker 4; existing 3.x projects stay on 3.x unless you choose to upgrade
 - CDN loader setup (no bundler required)
-- Picker widget configuration — accepted file types, cloud sources, storage options, size limits
+- Picker widget configuration — accepted file types, cloud sources, storage options, size limits, and the Picker 4 options (folder upload, mini uploader, background upload)
 - Upload response shape and TypeScript interfaces
-- Framework-specific patterns for React and Next.js
+- Framework-specific patterns for React (filestack-react 7) and Next.js
 - Common mistakes: wrong API key scope, missing CORS whitelist, transform chain ordering, unawaited upload promises
 
 ### filestack-error-diagnosis
@@ -534,7 +534,7 @@ Claude activates the `filestack-error-diagnosis` skill and walks through: Is sec
 
 > "Add image upload to my React app with Google Drive and Dropbox support"
 
-Claude activates `filestack-sdk-integration` and generates a complete React component with the Filestack picker configured for the specified cloud sources, file type restrictions, and upload callbacks.
+Claude activates `filestack-sdk-integration` and generates a complete React component using filestack-react 7 (Picker 4), with the picker configured for the specified cloud sources, file type restrictions, and upload callbacks.
 
 ### Set up webhook verification
 

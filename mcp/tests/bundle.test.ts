@@ -19,4 +19,12 @@ describe('MCP bundle packaging', () => {
     expect(bundle).not.toContain('import("filestack-js")');
     expect(bundle).not.toContain('require("filestack-js")');
   });
+
+  it('keeps plugin manifests on the same version', () => {
+    const repoRoot = join(MCP_ROOT, '..');
+    const read = (rel: string) => JSON.parse(readFileSync(join(repoRoot, rel), 'utf8'));
+    expect(read('.claude-plugin/plugin.json').version).toBe('1.4.0');
+    expect(read('.claude-plugin/marketplace.json').plugins[0].version).toBe('1.4.0');
+    expect(read('.cursor-plugin/plugin.json').version).toBe('1.4.0');
+  });
 });

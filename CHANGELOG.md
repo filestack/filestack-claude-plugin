@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.4.0
+
+Picker 4 by default. Code that the plugin generates now uses filestack-js 4.x, which loads Picker 4 (folder upload, mini uploader, pause and resume, and Google's own pickers for Google Drive and Google Photos).
+
+### Changed
+
+- **`filestack-sdk-integration` skill defaults to filestack-js 4.x.** The CDN loader uses `filestack-js/4.x.x/filestack.min.js`, and npm installs use `filestack-js@^4`. Projects that already depend on filestack-js 3.x stay on 3.x unless you agree to upgrade. Claude checks for the two options that 4.x rejects (`googleAppOrigin`, `transformations.crop.autoCropArea`) before upgrading.
+- **React defaults to filestack-react 7** (`PickerOverlay`, `PickerInline`, `PickerDropPane`, `FilestackProvider`), installed with its peer dependency `filestack-js@^4`. The plain filestack-js pattern is still documented. Next.js gets an App Router picker page.
+- **Picker 4 options are documented:** `miniUploader`, `multipleFileUpload`, `disableDirectoryUpload`, `uploadInBackground` and `googleDriveAppID`. This includes when to set `uploadInBackground: false` so `onUploadDone` stays reliable with the transformer turned off.
+- **The `fromSources` list matches the SDK.** Retired sources (`picasa`, `clouddrive`, `instagram`) are marked legacy.
+- **Node.js server snippets install `tslib`** and state the Node.js floor (20.19+ or 22.12+) that filestack-js needs at runtime.
+- **The MCP server now uses filestack-js 4.x** (`^4.3.9`).
+
+### Fixed
+
+- **`filestack_upload` with a local file path failed in installed plugins** with `Cannot find package 'filestack-js'`. The SDK was marked external in the bundle, but `node_modules` is not shipped. filestack-js (and `tslib`) are now bundled into `mcp/dist/bundle.js`. Uploading a remote URL was not affected.
+- **The skill listed `evernote` and `flickr` as picker sources.** The SDK removes unknown sources with only a console warning, so those sources never appeared.
+
+### Tests
+
+- Packaging tests: filestack-js is bundled, not external; the manifests agree on the version.
+- Local-file upload tests through a mocked SDK client.
+- A skill content test that checks `filestack-sdk-integration` against the picker options schema of the installed filestack-js.
+
 ## 1.3.0
 
 Comprehensive Filestack coverage release. The plugin now exposes 19 MCP tools (was 10) covering intelligence, document conversion, video transcoding, archives, screenshots, workflows, and webhook helpers — alongside the existing file ops, transforms, and security tools.
