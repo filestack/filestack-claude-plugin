@@ -68453,6 +68453,7 @@ var StdioServerTransport = class {
 
 // src/tools/files.ts
 var import_node_fetch = __toESM(require_lib2());
+var import_promises = require("fs/promises");
 
 // src/auth.ts
 var PLACEHOLDER_API_KEY = "APQLlwqrRScGxhw78gs9Wz";
@@ -68506,9 +68507,17 @@ async function filestackUpload(filePath, storeOptions) {
   if (filePath.startsWith("http://") || filePath.startsWith("https://")) {
     return filestackStoreUrl(filePath, storeOptions);
   }
+  const stats = await (0, import_promises.stat)(filePath).catch(() => null);
+  if (!stats || !stats.isFile()) {
+    return toolError("invalid_input", `File not found or not a regular file: ${filePath}`);
+  }
+  let apiError;
   try {
     const { init } = await Promise.resolve().then(() => __toESM(require_main()));
     const client = init(apiKey);
+    client.on("upload.error", (e) => {
+      apiError = e;
+    });
     const res = await client.upload(filePath, {}, storeOptions);
     return success2({
       handle: res.handle,
@@ -68519,7 +68528,9 @@ async function filestackUpload(filePath, storeOptions) {
     });
   } catch (err) {
     const e = err;
-    return toolError(e.status ?? 500, e.message ?? "Upload failed");
+    const code = apiError?.details?.code ?? (typeof e.status === "number" ? e.status : 500);
+    const reason = apiError?.details?.data?.error;
+    return toolError(code, reason ? `Upload failed: ${reason}` : e.message ?? "Upload failed");
   }
 }
 async function filestackRetrieve(handle) {

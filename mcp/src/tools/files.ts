@@ -1,4 +1,5 @@
 import fetch from 'node-fetch';
+import { stat } from 'fs/promises';
 import { getCredentials, hasApiKey } from '../auth';
 import { ToolResult, success, toolError, AUTH_ERROR } from '../types';
 
@@ -35,10 +36,21 @@ export async function filestackUpload(
     return filestackStoreUrl(filePath, storeOptions);
   }
 
-  // Local file upload via filestack-js
+  // Local file upload via filestack-js. Check the path first: given a string that
+  // isn't a readable file, the SDK falls back to decoding it as base64 and may
+  // upload those bytes.
+  const stats = await stat(filePath).catch(() => null);
+  if (!stats || !stats.isFile()) {
+    return toolError('invalid_input', `File not found or not a regular file: ${filePath}`);
+  }
+
+  // The SDK rejects with the file object ({ status: 'Failed' }); the API error
+  // itself is only emitted on the client's 'upload.error' event.
+  let apiError: SdkUploadError | undefined;
   try {
     const { init } = await import('filestack-js');
     const client = init(apiKey);
+    client.on('upload.error', (e: SdkUploadError) => { apiError = e; });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res = await client.upload(filePath, {}, storeOptions as any);
     return success({
@@ -49,9 +61,16 @@ export async function filestackUpload(
       type: res.type,
     });
   } catch (err: unknown) {
-    const e = err as { status?: number; message?: string };
-    return toolError(e.status ?? 500, e.message ?? 'Upload failed');
+    const e = err as { status?: unknown; message?: string };
+    const code = apiError?.details?.code ?? (typeof e.status === 'number' ? e.status : 500);
+    const reason = apiError?.details?.data?.error;
+    return toolError(code, reason ? `Upload failed: ${reason}` : e.message ?? 'Upload failed');
   }
+}
+
+interface SdkUploadError {
+  message?: string;
+  details?: { code?: number; data?: { error?: string } };
 }
 
 export async function filestackRetrieve(

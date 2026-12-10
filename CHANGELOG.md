@@ -6,7 +6,7 @@ Picker 4 by default. Code that the plugin generates now uses filestack-js 4.x, w
 
 ### Changed
 
-- **`filestack-sdk-integration` skill defaults to filestack-js 4.x.** The CDN loader uses `filestack-js/4.x.x/filestack.min.js`, and npm installs use `filestack-js@^4`. Projects that already depend on filestack-js 3.x stay on 3.x unless you agree to upgrade. Claude checks for the two options that 4.x rejects (`googleAppOrigin`, `transformations.crop.autoCropArea`) before upgrading.
+- **`filestack-sdk-integration` skill defaults to filestack-js 4.x.** The CDN loader uses `filestack-js/4.x.x/filestack.min.js`, and npm installs use `filestack-js@^4`. Projects that already use filestack-js 3.x (directly, through filestack-react 6 or earlier, or from a 3.x CDN build) stay on 3.x unless you agree to upgrade. The upgrade steps cover the two options 4.x rejects (`googleAppOrigin`, `transformations.crop.autoCropArea`) and the one behaviour change (`uploadInBackground: false` when the app relies on `onUploadDone` with the transformer off). React is never upgraded to fit filestack-react 7.
 - **React defaults to filestack-react 7** (`PickerOverlay`, `PickerInline`, `PickerDropPane`, `FilestackProvider`), installed with its peer dependency `filestack-js@^4`. The plain filestack-js pattern is still documented. Next.js gets an App Router picker page.
 - **Picker 4 options are documented:** `miniUploader`, `multipleFileUpload`, `disableDirectoryUpload`, `uploadInBackground` and `googleDriveAppID`. This includes when to set `uploadInBackground: false` so `onUploadDone` stays reliable with the transformer turned off.
 - **The `fromSources` list matches the SDK.** Retired sources (`picasa`, `clouddrive`, `instagram`) are marked legacy.
@@ -16,6 +16,7 @@ Picker 4 by default. Code that the plugin generates now uses filestack-js 4.x, w
 ### Fixed
 
 - **`filestack_upload` with a local file path failed in installed plugins** with `Cannot find package 'filestack-js'`. The SDK was marked external in the bundle, but `node_modules` is not shipped. filestack-js (and `tslib`) are now bundled into `mcp/dist/bundle.js`. Uploading a remote URL was not affected.
+- **Local `filestack_upload` errors are now specific.** A missing path or a directory returns `invalid_input` before anything is uploaded. Previously the SDK could decode a missing, extensionless path as base64 and upload those bytes. API failures now report the API's reason and HTTP status (for example `404 Upload failed: application not found`) instead of a generic `Upload failed`.
 - **The skill listed `evernote` and `flickr` as picker sources.** The SDK removes unknown sources with only a console warning, so those sources never appeared.
 
 ### Tests

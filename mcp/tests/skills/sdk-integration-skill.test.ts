@@ -90,8 +90,28 @@ describe('filestack-sdk-integration skill', () => {
   it('keeps existing 3.x projects on 3.x unless asked', () => {
     const behavior = section('## Agent Behavior');
     expect(behavior).toContain('filestack-js@3');
+    expect(behavior).toContain('filestack-react 6 or earlier');
     expect(behavior).toMatch(/\bask\b/i);
     expect(behavior).toContain('googleAppOrigin');
+    expect(behavior).toContain('uploadInBackground: false');
+  });
+
+  it('applies the existing-project rule to edits, not only to new apps', () => {
+    const behavior = section('## Agent Behavior');
+    const existingRule = behavior.indexOf('already uses Filestack');
+    expect(existingRule).toBeGreaterThan(0);
+    expect(behavior.slice(existingRule)).toContain('filestack-js@3');
+  });
+
+  it('never upgrades React to fit filestack-react 7', () => {
+    const behavior = section('## Agent Behavior');
+    expect(behavior).toContain('React 18.3');
+    expect(behavior).toContain('React without filestack-react');
+  });
+
+  it('upgrade checklist covers the background-upload behaviour change', () => {
+    expect(section(STAYING_ON_3X)).toContain('uploadInBackground: false');
+    expect(section('## Removed in 4.x')).not.toContain('by changing the version only');
   });
 
   it('frontmatter triggers on filestack-react components', () => {

@@ -18,7 +18,12 @@ When the user asks you to create a new app or page that uses Filestack:
 1. **Scaffold in the current directory** — do NOT create a new subdirectory. Use `npm create vite@latest . -- --template react` (note the `.`) or write files directly into the working directory. If the directory is not empty, ask first.
 2. **Use the demo API key as a fallback, not a hardcoded value** — generate code that reads the key from an env var with the demo key as fallback, e.g. `const API_KEY = import.meta.env.VITE_FILESTACK_API_KEY ?? 'APQLlwqrRScGxhw78gs9Wz'` (or the framework equivalent — see snippets below). This way the app runs immediately AND the user can switch to their own key by setting an env var, without editing source. Never use `'YOUR_API_KEY'` as a placeholder — it forces the user to do a manual find-and-replace before they can test. Add a comment: `// Demo key — set <ENV_VAR_NAME> to use your own Filestack account`. **Do not commit the demo key as a hardcoded literal** — it is a shared key, abuse via committed code is attributed to Filestack's demo account.
 3. **Install dependencies and start the dev server** — after generating the code, run `npm install` and `npm run dev` so the user can see the result immediately. Do not tell the user to run these commands manually.
-4. **Default to filestack-js 4.x, which loads Picker 4** — install `filestack-js@^4` (or load the `4.x.x` CDN build) in new code, and use `filestack-react@7` for React. If the project already depends on `filestack-js@3` (or loads the `3.x.x` CDN build), keep it on 3.x and ask before upgrading. Before an upgrade, search the code for `googleAppOrigin` and `transformations.crop.autoCropArea`, which 4.x rejects (see [Removed in 4.x](#removed-in-4x)).
+4. **Default to filestack-js 4.x, which loads Picker 4** — install `filestack-js@^4` (or load the `4.x.x` CDN build) in new code, and use `filestack-react@7` for React 18.3+.
+
+When the project already uses Filestack (an edit, a new feature or a bug fix):
+
+- **Keep its major version unless the user agrees to upgrade.** If the project depends on `filestack-js@3`, on filestack-react 6 or earlier (which pulls in filestack-js 3), or loads a 3.x CDN build (`3.x.x` or a pinned `3.y.z`), keep it on 3.x and ask before upgrading. If the user agrees, follow the upgrade steps in [Staying on filestack-js 3.x](#staying-on-filestack-js-3x): remove `googleAppOrigin` and `transformations.crop.autoCropArea`, and if the app sets `disableTransformer: true` (or turns off crop, circle and rotate) and relies on `onUploadDone`, add `uploadInBackground: false`.
+- **Never upgrade React to fit filestack-react 7.** filestack-react 7 needs React 18.3+ or 19. On an older React, use the "React without filestack-react" pattern under [Framework Patterns](#framework-patterns) with `filestack-js@^4`. Don't upgrade React or force peer dependencies.
 
 ## Initialization
 
@@ -107,7 +112,7 @@ The picker opens as a modal by default. To embed it in the page, set `displayMod
 
 ## Picker 4.x options
 
-These options only change behaviour in Picker 4 (filestack-js 4.x):
+`miniUploader`, `multipleFileUpload` and `disableDirectoryUpload` are new in Picker 4. `uploadInBackground` and `googleDriveAppID` also exist in the 3.x picker.
 
 | Option | Default | What it does |
 |---|---|---|
@@ -117,7 +122,7 @@ These options only change behaviour in Picker 4 (filestack-js 4.x):
 | `uploadInBackground` | `true` | Starts uploading as soon as files are selected. Takes effect only when `disableTransformer: true` is set, or crop, circle and rotate are all turned off. Otherwise files upload when the user clicks Upload. |
 | `googleDriveAppID` | Filestack's project | The Google Cloud project number used by the Google Drive picker. Leave it unset unless you use your own Google app. |
 
-**`onUploadDone` with background uploads:** if you set `disableTransformer: true` (or turn off crop, circle and rotate) and your code relies on `onUploadDone`, also set `uploadInBackground: false`. With background uploads on, files can finish before the user clicks Done, and `onUploadDone` may not fire. `onFileUploadFinished` still fires for each file.
+**`onUploadDone` with background uploads:** if you set `disableTransformer: true` (or turn off crop, circle and rotate) and your code relies on `onUploadDone`, also set `uploadInBackground: false`. With background uploads on, files can finish uploading before the user clicks Upload. The button then turns into Done, which clears the list, and `onUploadDone` never fires. `onFileUploadFinished` still fires for each file. The 3.x picker doesn't have this problem, so check for it when you upgrade a 3.x app.
 
 ```js
 client.picker({
@@ -134,7 +139,7 @@ filestack-js 4.x rejects these two 3.x options with `Invalid picker params`. Rem
 - `googleAppOrigin` — no replacement is needed.
 - `transformations.crop.autoCropArea` — use `transformations.crop.aspectRatio` to constrain the crop instead.
 
-Every other `PickerOptions` field is the same in 3.x and 4.x, so most apps upgrade by changing the version only.
+Every other `PickerOptions` field has the same name in 3.x and 4.x, but one behaviour changed: see "`onUploadDone` with background uploads" under [Picker 4.x options](#picker-4x-options).
 
 ## Upload Response Shape
 
@@ -280,4 +285,10 @@ npm install filestack-js@^3
 <script src="https://static.filestackapi.com/filestack-js/3.x.x/filestack.min.js"></script>
 ```
 
-filestack-react 6 and earlier bundle filestack-js 3; filestack-react 7 needs filestack-js 4. To upgrade a 3.x project, change the version, then remove the options listed under [Removed in 4.x](#removed-in-4x).
+filestack-react 6 and earlier depend on filestack-js ^3; filestack-react 7 needs filestack-js 4 and React 18.3+.
+
+To upgrade a 3.x project (only when the user agrees):
+
+1. Change the version: `filestack-js@^4`, or `filestack-react@7` plus `filestack-js@^4` on React 18.3+.
+2. Remove the options listed under [Removed in 4.x](#removed-in-4x).
+3. If the app sets `disableTransformer: true` (or turns off crop, circle and rotate) and relies on `onUploadDone`, add `uploadInBackground: false`.

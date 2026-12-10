@@ -1,4 +1,7 @@
 import nock from 'nock';
+import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { init } from 'filestack-js';
 import { filestackRetrieve, filestackDelete, filestackStoreUrl, filestackUpload } from '../../src/tools/files';
 import { PLACEHOLDER_API_KEY } from '../../src/auth';
@@ -134,6 +137,32 @@ describe('file tools', () => {
   });
 
   describe('filestackUpload (local path)', () => {
+    let tmpDir: string;
+    let localFile: string;
+
+    beforeEach(async () => {
+      mockInit.mockReset();
+      tmpDir = await mkdtemp(join(tmpdir(), 'fs-upload-'));
+      localFile = join(tmpDir, 'a.txt');
+      await writeFile(localFile, 'hello');
+    });
+
+    afterEach(async () => {
+      await rm(tmpDir, { recursive: true, force: true });
+    });
+
+    // Mimics filestack-js: API failures are emitted on 'upload.error' and the
+    // promise rejects with the file object ({ status: 'Failed' }), not an Error.
+    function clientFailingWith(event?: unknown) {
+      const handlers: Record<string, (e: unknown) => void> = {};
+      const on = jest.fn((name: string, fn: (e: unknown) => void) => { handlers[name] = fn; });
+      const upload = jest.fn(async () => {
+        if (event) handlers['upload.error']?.(event);
+        throw { status: 'Failed' };
+      });
+      return { on, upload };
+    }
+
     it('uploads a local path through the SDK client', async () => {
       const upload = jest.fn().mockResolvedValue({
         handle: 'h1',
@@ -143,12 +172,12 @@ describe('file tools', () => {
         type: 'text/plain',
       });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockInit.mockReturnValue({ upload } as any);
+      mockInit.mockReturnValue({ upload, on: jest.fn() } as any);
 
-      const result = await filestackUpload('/tmp/a.txt', { path: '/x/' });
+      const result = await filestackUpload(localFile, { path: '/x/' });
 
       expect(mockInit).toHaveBeenCalledWith(TEST_KEY);
-      expect(upload).toHaveBeenCalledWith('/tmp/a.txt', {}, { path: '/x/' });
+      expect(upload).toHaveBeenCalledWith(localFile, {}, { path: '/x/' });
       expect(result.result).toEqual({
         handle: 'h1',
         url: 'https://cdn.filestackcontent.com/h1',
@@ -158,14 +187,42 @@ describe('file tools', () => {
       });
     });
 
-    it('returns a tool error when the SDK upload rejects', async () => {
-      const upload = jest.fn().mockRejectedValue({ status: 403, message: 'Application blocked' });
+    it('rejects a missing local path without calling the SDK', async () => {
+      const missing = join(tmpDir, 'Makefile');
+
+      const result = await filestackUpload(missing);
+
+      expect(result.result).toBeNull();
+      expect(result.error).toEqual({ code: 'invalid_input', message: expect.stringContaining(missing) });
+      expect(mockInit).not.toHaveBeenCalled();
+    });
+
+    it('rejects a directory path without calling the SDK', async () => {
+      const result = await filestackUpload(tmpDir);
+
+      expect(result.error?.code).toBe('invalid_input');
+      expect(mockInit).not.toHaveBeenCalled();
+    });
+
+    it('reports the API error the SDK emits on upload.error', async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      mockInit.mockReturnValue({ upload } as any);
+      mockInit.mockReturnValue(clientFailingWith({
+        message: 'FS-Cannot upload file. Start request failed',
+        details: { code: 404, data: { error: 'application not found' } },
+      }) as any);
 
-      const result = await filestackUpload('/tmp/a.txt');
+      const result = await filestackUpload(localFile);
 
-      expect(result).toEqual({ result: null, error: { code: 403, message: 'Application blocked' } });
+      expect(result).toEqual({ result: null, error: { code: 404, message: 'Upload failed: application not found' } });
+    });
+
+    it('returns a generic tool error when the SDK rejects without an error event', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      mockInit.mockReturnValue(clientFailingWith() as any);
+
+      const result = await filestackUpload(localFile);
+
+      expect(result).toEqual({ result: null, error: { code: 500, message: 'Upload failed' } });
     });
   });
 });
